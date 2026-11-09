@@ -1,0 +1,15 @@
+import { defineConfig } from 'vite'
+
+const ifisProxy = {
+    target: 'https://ifis.iowafloodcenter.org',
+    changeOrigin: true,
+    secure: false,
+}
+
+export default defineConfig({
+    server: {
+        proxy: {
+            '/ifis2025/api3': ifisProxy,
+        }
+    }
+});

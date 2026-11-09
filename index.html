@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <title>Hydrologic data panel</title>
+  </head>
+  <body>
+    <div id="data-panel">
+      <div class="ifis-dp-toolbar">
+        <div class="ifis-dp-segmented">
+          <button class="ifis-dp-seg" data-variable="stage">Stage</button>
+          <button class="ifis-dp-seg" data-variable="water_elevation">Elevation</button>
+          <button class="ifis-dp-seg" data-variable="discharge">Flow</button>
+        </div>
+        <label class="ifis-dp-model">
+          <span>Forecast</span>
+          <select>
+            <option value="401">No Rain</option>
+            <option value="402">2" in 24 hrs</option>
+            <option selected value="403">Rain forecast</option>
+          </select>
+        </label>
+      </div>
+      <button id="add-data-source">Add data source</button>
+    </div>
+    <div id="toast-container"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

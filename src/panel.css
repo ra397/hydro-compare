@@ -1,0 +1,347 @@
+/* IFIS data panel. Every rule is scoped under .ifis-dp so nothing leaks into the host page.
+   Hosts can theme the panel by overriding the custom properties on .ifis-dp. */
+
+.ifis-dp {
+    --ifis-dp-bg: #ffffff;
+    --ifis-dp-surface: #f6f7f9;
+    --ifis-dp-border: #dfe2e7;
+    --ifis-dp-text: #1d2330;
+    --ifis-dp-text-muted: #5b6475;
+    --ifis-dp-accent: #1d4ed8;
+    --ifis-dp-error: #b91c1c;
+    --ifis-dp-radius: 4px;
+
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: var(--ifis-dp-bg);
+    color: var(--ifis-dp-text);
+    border: 1px solid var(--ifis-dp-border);
+    border-radius: var(--ifis-dp-radius);
+    font-family: Roboto, "Helvetica Neue", sans-serif;
+    font-size: 14px;
+    text-align: left;
+
+    width: 890px;
+}
+
+.ifis-dp *,
+.ifis-dp *::before,
+.ifis-dp *::after {
+    box-sizing: border-box;
+}
+
+.ifis-dp button,
+.ifis-dp select {
+    font: inherit;
+    color: inherit;
+}
+
+/* ---- toolbar ---- */
+
+.ifis-dp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ifis-dp-toolbar[hidden] {
+    display: none;
+}
+
+.ifis-dp-segmented {
+    display: inline-flex;
+    padding: 2px;
+    background: var(--ifis-dp-surface);
+    border: 1px solid var(--ifis-dp-border);
+    border-radius: var(--ifis-dp-radius);
+}
+
+.ifis-dp-seg {
+    padding: 4px 12px;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--ifis-dp-text-muted);
+}
+
+.ifis-dp-seg:hover {
+    color: var(--ifis-dp-text);
+}
+
+.ifis-dp-seg[aria-pressed='true'] {
+    background: var(--ifis-dp-bg);
+    color: var(--ifis-dp-text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.ifis-dp-model {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ifis-dp-text-muted);
+}
+
+.ifis-dp-model select {
+    padding: 4px 8px;
+    background: var(--ifis-dp-bg);
+    border: 1px solid var(--ifis-dp-border);
+    border-radius: 6px;
+    color: var(--ifis-dp-text);
+}
+
+.ifis-dp button:focus-visible,
+.ifis-dp select:focus-visible {
+    outline: 2px solid var(--ifis-dp-accent);
+    outline-offset: 1px;
+}
+
+/* ---- plot ---- */
+
+.ifis-plt-legend-container {
+    display: grid;
+    grid-template-columns: 1fr 15ch;
+}
+
+.ifis-dp-plot {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+}
+
+.ifis-dp-plot .u-over {
+    cursor: grab;
+}
+
+.ifis-dp-plot.is-panning .u-over {
+    cursor: grabbing;
+}
+
+.ifis-dp-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    color: var(--ifis-dp-text-muted);
+    background: var(--ifis-dp-surface);
+    border-radius: 6px;
+    text-align: center;
+}
+
+.ifis-dp-empty[hidden] {
+    display: none;
+}
+
+.ifis-dp-tooltip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    min-width: 180px;
+    max-width: 340px;
+    padding: 8px 10px;
+    background: var(--ifis-dp-bg);
+    border: 1px solid var(--ifis-dp-border);
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+    pointer-events: none;
+    font-size: 12px;
+}
+
+.ifis-dp-tooltip[hidden] {
+    display: none;
+}
+
+.ifis-dp-tooltip-time {
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+.ifis-dp-tooltip-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 0;
+}
+
+.ifis-dp-tooltip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ifis-dp-tooltip-value {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.ifis-dp-tooltip-kind {
+    min-width: 52px;
+    color: var(--ifis-dp-text-muted);
+    font-size: 11px;
+}
+
+/* ---- legend ---- */
+.ifis-dp-legend-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.ifis-dp-legend {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+#add-data-source {
+    flex: none;
+    margin-top: auto;
+}
+
+.ifis-dp-legend:empty {
+    display: none;
+}
+
+.ifis-dp-row-toggle {
+    cursor: pointer;
+    display: flex;
+    gap: 1ch;
+    align-items: center;
+}
+
+.ifis-dp-row {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--ifis-dp-border);
+}
+
+.ifis-dp-row:first-child {
+    border-top: 0;
+}
+
+.ifis-dp-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--ifis-dp-color);
+}
+
+.ifis-dp-row.is-hidden .ifis-dp-swatch {
+    opacity: 0.5;
+}
+
+.ifis-dp-row.is-hidden .ifis-dp-label {
+    color: var(--ifis-dp-text-muted);
+}
+
+.ifis-dp-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ifis-dp-meta {
+    color: var(--ifis-dp-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ifis-dp-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ifis-dp-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ifis-dp-error {
+    color: var(--ifis-dp-error);
+}
+
+.ifis-dp-link {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--ifis-dp-accent);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.ifis-dp-spinner {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ifis-dp-border);
+    border-top-color: var(--ifis-dp-text-muted);
+    border-radius: 50%;
+    animation: ifis-dp-spin 0.8s linear infinite;
+}
+
+@keyframes ifis-dp-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.ifis-dp-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--ifis-dp-text-muted);
+    cursor: pointer;
+}
+
+.ifis-dp-icon:hover {
+    background: var(--ifis-dp-surface);
+    color: var(--ifis-dp-text);
+}
+
+.ifis-dp-icon svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 520px) {
+    .ifis-dp-row {
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+        grid-template-areas:
+      'swatch label label toggle remove'
+      '.      meta  status status status';
+        row-gap: 0;
+    }
+
+    .ifis-dp-row > .ifis-dp-swatch { grid-area: swatch; }
+    .ifis-dp-row > .ifis-dp-label { grid-area: label; }
+    .ifis-dp-row > .ifis-dp-meta { grid-area: meta; }
+    .ifis-dp-row > .ifis-dp-status { grid-area: status; }
+    .ifis-dp-row > [data-action='toggle'] { grid-area: toggle; }
+    .ifis-dp-row > [data-action='remove'] { grid-area: remove; }
+}
