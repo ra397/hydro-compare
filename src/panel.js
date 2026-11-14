@@ -69,32 +69,31 @@ function yRange(u, min, max) {
     return [min - pad, max + pad];
 }
 
-// Drag an axis to pan it; hold shift while dragging to zoom it.
 function axisDragPlugin() {
     return {
         hooks: {
             ready: (u) => {
                 u.root.querySelectorAll('.u-axis').forEach((axisEl, i) => {
                     const key = u.axes[i].scale;
-                    const horiz = u.scales[key].ori === 0;
-                    axisEl.style.cursor = horiz ? 'ew-resize' : 'ns-resize';
+                    if (u.scales[key].ori === 0) return; // skip horizontal (x) axes
+
+                    axisEl.style.cursor = 'ns-resize';
 
                     axisEl.addEventListener('mousedown', (down) => {
                         down.preventDefault();
                         const { min, max } = u.scales[key];
-                        const start = horiz ? down.clientX : down.clientY;
-                        const length = horiz ? u.over.clientWidth : u.over.clientHeight;
-                        const unitsPerPx = (max - min) / length;
+                        const start = down.clientY;
+                        const unitsPerPx = (max - min) / u.over.clientHeight;
                         const rect = u.over.getBoundingClientRect();
-                        const anchor = u.posToVal(horiz ? down.clientX - rect.left : down.clientY - rect.top, key);
+                        const anchor = u.posToVal(down.clientY - rect.top, key);
 
                         const onMove = (move) => {
-                            const d = (horiz ? move.clientX : move.clientY) - start;
+                            const d = move.clientY - start;
                             if (move.shiftKey) {
-                                const f = Math.exp((horiz ? -d : d) * 0.01);
+                                const f = Math.exp(d * 0.01);
                                 u.setScale(key, { min: anchor - (anchor - min) * f, max: anchor + (max - anchor) * f });
                             } else {
-                                const shift = (horiz ? -d : d) * unitsPerPx;
+                                const shift = d * unitsPerPx;
                                 u.setScale(key, { min: min + shift, max: max + shift });
                             }
                         };
@@ -135,6 +134,7 @@ export class DataPanel {
      * @param {number} [options.height]  plot height in px
      */
     constructor(container, { sources = [], yLabel = '', unit = '', height = 400 } = {}) {
+        this.container = container;
         this.#yLabel = yLabel;
         this.#unit = unit;
         this.#height = height;
@@ -445,5 +445,21 @@ export class DataPanel {
         const r = this.#plot.over.getBoundingClientRect();
         const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         if (inside) this.#renderPlot();
+    }
+
+    show() {
+        this.container.classList.add('active');
+    }
+
+    hide() {
+        this.container.classList.remove('active');
+    }
+
+    get isOpen() {
+        return this.container.classList.contains('active');
+    }
+
+    get sourceIds() {
+        return [...this.#sources].map(source => source[0]);
     }
 }

@@ -1,3 +1,5 @@
+import { showToast } from "./toast.js";
+
 const BASE_URL = '/ifis2025/api3';
 
 // The server's error bodies carry no detail ({"success":0}, or plain text
@@ -10,6 +12,8 @@ const STATUS_MESSAGES = {
 // Every failure surfaces here. Replace the body with the toast module later.
 function reportError(message, details) {
     console.log(`[data-source] ${message}`, details);
+
+    showToast(message, 5000);
 }
 
 // Resolves to the parsed JSON, or to null after reporting a failure.
@@ -36,6 +40,10 @@ async function fetchJson(url, description) {
     }
 }
 
+async function getRiverObjects() {
+    return fetchJson(`/ifis2025/api2/getRvrObj`, 'river objects');
+}
+
 /**
  * Time series for a river object (gauge).
  *
@@ -45,7 +53,7 @@ async function fetchJson(url, description) {
  * @returns {Promise<{timestamps: string[], data: number[]}|null>} null if the
  *   request failed. Empty arrays mean the request was valid but has no data.
  */
-export async function getRiverObjectData(object_id, variable, product) {
+async function getRiverObjectData(object_id, variable, product) {
     const params = new URLSearchParams({ oid: object_id, variable, product });
     return fetchJson(
         `${BASE_URL}/river/data?${params}`,
@@ -65,7 +73,7 @@ export async function getRiverObjectData(object_id, variable, product) {
  * @returns {Promise<{timestamps: string[], data: number[]}|null>} null if the
  *   request failed.
  */
-export async function getRiverNetworkSegmentData(segment_id, referenceTime, product) {
+function getRiverNetworkSegmentData(segment_id, referenceTime, product) {
     const path = [product, referenceTime, segment_id].map(encodeURIComponent).join('/');
     return fetchJson(
         `${BASE_URL}/getFlowHLM/?fcst=/${path}`,
@@ -80,7 +88,7 @@ export async function getRiverNetworkSegmentData(segment_id, referenceTime, prod
  * @returns {Promise<number|null>} Unix seconds, or null if the request failed
  *   or the product has no reference time.
  */
-export async function getReferenceTime(product) {
+async function getReferenceTime(product) {
     const url = `${BASE_URL}/getFlowHLM/refTime/?fcst=${encodeURIComponent(product)}`;
     const description = `reference time for product ${product}`;
     const result = await fetchJson(url, description);
@@ -96,4 +104,4 @@ export async function getReferenceTime(product) {
     return result.refTime;
 }
 
-export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime };
+export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime, getRiverObjects };

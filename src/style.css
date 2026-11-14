@@ -1,0 +1,46 @@
+@import url('toast.css');
+
+body {
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 16px;
+}
+
+
+#map {
+    width: 100vw;
+    height: 100vh;
+}
+
+.active {
+    display: block !important;
+}
+
+#data-panel {
+    position: absolute;
+    top: 1ch;
+    right: 1ch;
+    z-index: 1;
+    display: none;
+}
+
+.close-button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    cursor: pointer;
+    user-select: none;
+    background-color: #e6e6e67d;
+    aspect-ratio: 1 / 1;
+    height: 1.6em;
+    line-height: 1.6em;
+    text-align: center;
+    z-index: 2;
+    font-size: 1em;
+}
+
+.close-button:hover {
+    background-color: #DE5246;
+    color: white;
+}

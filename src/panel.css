@@ -46,7 +46,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    margin-right: 1em;
 }
 
 .ifis-dp-toolbar[hidden] {
@@ -74,7 +74,7 @@
     color: var(--ifis-dp-text);
 }
 
-.ifis-dp-seg[aria-pressed='true'] {
+.ifis-dp-seg.selected {
     background: var(--ifis-dp-bg);
     color: var(--ifis-dp-text);
     font-weight: 600;

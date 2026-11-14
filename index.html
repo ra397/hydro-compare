@@ -7,10 +7,12 @@
     <title>Hydrologic data panel</title>
   </head>
   <body>
-    <div id="data-panel">
+  <div id="map"></div>
+  <div id="data-panel">
+      <span class="close-button">&times;</span>
       <div class="ifis-dp-toolbar">
         <div class="ifis-dp-segmented">
-          <button class="ifis-dp-seg" data-variable="stage">Stage</button>
+          <button class="ifis-dp-seg selected" data-variable="stage">Stage</button>
           <button class="ifis-dp-seg" data-variable="water_elevation">Elevation</button>
           <button class="ifis-dp-seg" data-variable="discharge">Flow</button>
         </div>
