@@ -1,80 +1,57 @@
-import { API } from './data-source';
-import { DataPanel } from './panel.js';
-import { getPanelState } from "./initPanel.js";
+import { API } from './api.js';
+import { getPanelState, initPanel } from "./initPanel.js";
 import { initMarkers } from "./initMarkers.js";
-import {showToast} from "./toast.js";
+import {getLabel, initObjectLabels} from "./objectLabels.js";
+import {initMenu} from "./menu.js";
 
-const panel = new DataPanel(document.getElementById('data-panel'));
+const riverObjects = await API.getRiverObjects();
+const panel = initPanel();
+initMenu();
+const { ifcMarkers, usgsMarkers } = initMarkers(riverObjects);
+initObjectLabels(riverObjects);
 
-const markerData = await API.getRiverObjects();
-initMarkers(markerData);
+document.addEventListener('data-panel:selection-changed', async () => {
+    const sources = [];
+    const ids = panel.sourceIds;
+    for (const id of ids) {
+        const observedData = await API.getRiverObjectData(id, getPanelState().variable, 400);
+        const forecastData = await API.getRiverObjectData(id, getPanelState().variable, getPanelState().model);
 
-let addSourceEnabled = true;
+        const source = {
+            id,
+            observed: observedData,
+            forecasted: forecastData,
+        };
+        sources.push(source);
+    }
+    panel.changeSources(sources);
+});
 
-(function initApp() {
-    document.addEventListener('data-panel:selection-changed', async () => {
-        const ids = panel.sourceIds;
-        panel.setSources([]);
-        for (const id of ids) {
-            const observedData = await API.getRiverObjectData(id, getPanelState().variable, 400);
-            const forecastData = await API.getRiverObjectData(id, getPanelState().variable, getPanelState().model);
-            panel.addSource({
-                id,
-                observed: observedData,
-                forecasted: forecastData,
-                color: 'black'
-            });
-        }
-        panel.show();
+document.addEventListener('marker:selected', async (e) => {
+    const {api_id} = e.detail;
+
+    const observedData = await API.getRiverObjectData(api_id, getPanelState().variable, 400);
+    const forecastData = await API.getRiverObjectData(api_id, getPanelState().variable, getPanelState().model);
+
+    panel.removeUnpinnedSources();
+    panel.addSource({
+        id: api_id,
+        observed: observedData,
+        forecasted: forecastData,
+        label: getLabel(api_id),
     });
 
-    document.addEventListener('data-panel:add-source', () => {
-        addSourceEnabled = true;
-        panel.hide();
-        showToast("Click on a marker to add data - (Esc) to cancel", 3000);
-    });
+    panel.show();
+});
 
-    document.addEventListener('data-panel:closed', () => {
-        panel.setSources([]);
-        panel.hide();
-    });
+document.addEventListener('marker-collection:change', (e) => {
+    const { collection, visible } = e.detail;
 
-    document.addEventListener('marker:selected', async (e) => {
-        const {id} = e.detail;
-        if (addSourceEnabled) {
-            panel.show();
-
-            const observedData = await API.getRiverObjectData(id, getPanelState().variable, 400);
-            const forecastData = await API.getRiverObjectData(id, getPanelState().variable, getPanelState().model);
-
-            panel.addSource({
-                id,
-                observed: observedData,
-                forecasted: forecastData,
-                color: 'black'
-            });
-
-            panel.show();
-            addSourceEnabled = false;
-        } else {
-            panel.setSources([]);
-            const observedData = await API.getRiverObjectData(id, getPanelState().variable, 400);
-            const forecastData = await API.getRiverObjectData(id, getPanelState().variable, getPanelState().model);
-
-            panel.addSource({
-                id,
-                observed: observedData,
-                forecasted: forecastData,
-                color: 'black'
-            });
-
-            panel.show();
-        }
-    });
-
-    // Canceling add source
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        panel.show();
-    });
-})();
+    if (collection === 'usgs') {
+        if (visible) usgsMarkers.showAll();
+        else usgsMarkers.hideAll();
+    } else if (collection === 'ifc') {
+        if (visible) ifcMarkers.showAll();
+        else ifcMarkers.hideAll();
+    }
+});

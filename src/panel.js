@@ -1,9 +1,19 @@
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import './panel.css';
+import {showToast} from "./toast.js";
 
 const TOOLTIP_DELAY_MS = 500;
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const PIN_PATH = `
+  <path d="M13.3 2.93C13.98 1.85 15.5 1.67 16.42 2.58L21.35 7.5C22.25 8.42 22.08 9.94 20.99 10.62L16.43 13.46C15.96 13.76 15.84 14.37 16 14.9 16.33 15.76 16.64 17.15 16.1 18.55 15.91 19.07 15.48 19.33 15 19.36 14.53 19.39 14 19.19 13.6 18.8L5.12 10.31C4.73 9.93 4.54 9.4 4.56 8.9 4.6 8.45 4.85 8 5.37 7.8 6.77 7.28 8.17 7.6 9.03 7.9 9.5 8.09 10.14 7.98 10.46 7.49Z"/>
+  <path d="M9.36 14.56 2 21.92"/>`;
+
+const OUTLINE_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
+</svg>`;
+
+const FILLED_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="black" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
+</svg>`;
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -124,6 +134,16 @@ export class DataPanel {
     #emptyState = el('div', 'ifis-dp-empty');
     #tooltip = el('div', 'ifis-dp-tooltip');
     #legend = el('ul', 'ifis-dp-legend');
+    colors = [
+        "#E69F00", // Orange
+        "#56B4E9", // Sky Blue
+        "#009E73", // Bluish Green
+        "#F0E442", // Yellow
+        "#0072B2", // Blue
+        "#D55E00", // Vermillion
+        "#CC79A7", // Reddish Purple
+        "#000000"  // Black
+    ];
 
     /**
      * @param {HTMLElement} container
@@ -133,7 +153,7 @@ export class DataPanel {
      * @param {string} [options.unit]    shown on the y axis and in the tooltip
      * @param {number} [options.height]  plot height in px
      */
-    constructor(container, { sources = [], yLabel = '', unit = '', height = 400 } = {}) {
+    constructor(container, { yLabel = '', unit = '', height = 400 } = {}) {
         this.container = container;
         this.#yLabel = yLabel;
         this.#unit = unit;
@@ -161,7 +181,6 @@ export class DataPanel {
         });
         this.#resizeObserver.observe(this.#plotWrap);
 
-        this.setSources(sources);
     }
 
     /**
@@ -169,13 +188,11 @@ export class DataPanel {
      * { id, label, color, observed: { timestamps, data }, forecasted: { timestamps, data } }
      * Timestamps are ISO-like strings or epoch seconds.
      */
-    setSources(sources) {
-        const next = new Map();
+    changeSources(sources) {
         for (const source of sources) {
             const parsed = this.#parseSource(source);
-            next.set(parsed.id, parsed);
+            this.#sources.set(parsed.id, parsed);
         }
-        this.#sources = next;
         this.#render();
     }
 
@@ -185,15 +202,46 @@ export class DataPanel {
         this.#renderPlot();
     }
 
-    /** Adds a data source, or replaces the one with the same id. */
+    /** Adds a data source or replaces the one with the same id. */
     addSource(source) {
         const parsed = this.#parseSource(source);
+        if (parsed.color === undefined) {
+            showToast("Limit reached.");
+            return;
+        }
         this.#sources.set(parsed.id, parsed);
         this.#render();
     }
-
     removeSource(id) {
-        if (this.#sources.delete(String(id))) this.#render();
+        const source = this.#sources.get(String(id));
+        if (!source) return;
+        this.colors.push(source.color);
+        this.#sources.delete(String(id));
+        this.#render();
+    }
+
+    removeUnpinnedSources() {
+        const pinnedSources = new Map();
+
+        for (const [id, source] of this.#sources) {
+            if (source.pinned) {
+                pinnedSources.set(id, source);
+            } else {
+                // free up color
+                this.colors.push(source.color);
+            }
+        }
+
+        this.#sources = pinnedSources;
+        this.#render();
+    }
+
+
+    togglePinned(id) {
+        const source = this.#sources.get(String(id));
+        if (!source) return;
+        source.pinned = !source.pinned;
+        this.#render();
     }
 
     toggleVisible(id) {
@@ -211,14 +259,26 @@ export class DataPanel {
         this.#root.remove();
     }
 
-    #parseSource({ id, label = '', color, observed, forecasted }) {
+    #parseSource({ id, label = '', observed, forecasted }) {
         if (id == null || id === '') throw new TypeError('DataPanel: each source needs an id');
-        if (!color) throw new TypeError(`DataPanel: source "${id}" needs a color`);
+
+        const source = this.#sources.get(String(id));
+
+        let color;
+        if (source) {
+            color = source.color;
+            label = source.label;
+        }
+        else {
+            color = this.colors.pop();
+        }
+
         return {
             id: String(id),
             label,
-            color,
+            color: color,
             visible: this.#sources.get(String(id))?.visible ?? true,
+            pinned: this.#sources.get(String(id))?.pinned ?? false,
             observed: toSeries(observed),
             forecasted: toSeries(forecasted),
         };
@@ -234,11 +294,22 @@ export class DataPanel {
             const row = el('li', `ifis-dp-row${source.visible ? '' : ' is-hidden'} is-ready`);
             row.dataset.id = source.id;
 
+            console.log(source);
+
             const label = el('span', 'ifis-dp-label', source.label);
-            label.title = source.id;
-            const toggle = el('span', 'ifis-dp-row-toggle');
-            toggle.dataset.action = 'toggle';
-            toggle.append(swatch(source.color), label, el('span', 'ifis-dp-status'));
+            label.title = source.label;
+
+            const swatchEl = swatch(source.color);
+            swatchEl.dataset.action = 'toggle';
+            swatchEl.title = 'Toggle';
+
+            const pin = el('button', 'ifis-dp-icon');
+            pin.type = 'button';
+            pin.dataset.action = 'pin-click';
+
+            console.log(source.pinned);
+            if (source.pinned) pin.innerHTML = FILLED_PIN;
+            else pin.innerHTML = OUTLINE_PIN;
 
             const remove = el('button', 'ifis-dp-icon');
             remove.type = 'button';
@@ -247,7 +318,7 @@ export class DataPanel {
             remove.title = 'Remove';
             remove.innerHTML = CLOSE_ICON;
 
-            row.append(toggle, remove);
+            row.append(swatchEl, label, pin, remove);
             return row;
         }));
     }
@@ -257,7 +328,8 @@ export class DataPanel {
         const id = target?.closest('[data-id]')?.dataset.id;
         if (id == null) return;
         if (target.dataset.action === 'toggle') this.toggleVisible(id);
-        else this.removeSource(id);
+        else if (target.dataset.action === 'remove') this.removeSource(id);
+        else if (target.dataset.action === 'pin-click') this.togglePinned(id);
     }
 
     // One shared x array, plus an observed and a forecast series per visible source.
@@ -320,7 +392,7 @@ export class DataPanel {
             const line = { stroke: source.color, width: 2, spanGaps: false, points: { show: false } };
             series.push(
                 { ...line, label: `${source.label} (observed)` },
-                { ...line, label: `${source.label} (forecast)` },
+                { ...line, label: `${source.label} (forecast)`, dash: [3, 3] },
             );
             data.push(obs, fc);
         }

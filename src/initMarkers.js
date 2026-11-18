@@ -4,7 +4,7 @@ import { map } from "./map.js";
 function createMarkerSelectedEvent(id) {
     return new CustomEvent('marker:selected', {
         detail: {
-            id
+            api_id: id
         }
     });
 }
@@ -28,12 +28,12 @@ export function initMarkers(markerData) {
     const usgsMarkers = new Markers(map, USGS_STYLE, SELECTED_STYLE, SIZE);
 
     for (const marker of markerData) {
-        const { ifis_id, src, lat, lng, status } = marker;
+        const { ifis_id: api_id, src, lat, lng, status } = marker;
         if (status === 1) {
             if (src === 'usgs_rs') {
-                usgsMarkers.add(ifis_id, lat, lng);
+                usgsMarkers.add(api_id, lat, lng);
             } else if (src === 'ifc_rs') {
-                ifcMarkers.add(ifis_id, lat, lng);
+                ifcMarkers.add(api_id, lat, lng);
             }
         }
     }
@@ -42,4 +42,6 @@ export function initMarkers(markerData) {
         const event = createMarkerSelectedEvent(id);
         document.dispatchEvent(event);
     });
+
+    return { ifcMarkers, usgsMarkers };
 }

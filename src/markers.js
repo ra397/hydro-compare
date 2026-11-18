@@ -48,6 +48,17 @@ export class Markers {
         Markers.selected = { collection: this, id: id };
     }
 
+    changeStyle(id, svg, size) {
+        const feature = this.data.getFeatureById(id);
+        if (!feature) return;
+
+        this.data.overrideStyle(feature, { icon: this.#toIcon(svg, size) });
+    }
+
+    resetStyles() {
+        this.data.revertStyle();
+    }
+
     // Unselect whatever is selected, in whichever collection
     static clearSelection() {
         const current = Markers.selected;

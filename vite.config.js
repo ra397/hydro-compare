@@ -11,6 +11,9 @@ export default defineConfig({
         proxy: {
             '/ifis2025/api3': ifisProxy,
             '/ifis2025/api2': ifisProxy
-        }
+        },
+    },
+    build: {
+        sourcemap: true,
     }
 });

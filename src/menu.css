@@ -1,0 +1,64 @@
+.menu-container {
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 100%;
+
+    --menu-width: 22rem;
+    --icon-width: 4.2rem;
+
+    background: white;
+    display: grid;
+    grid-template-columns: 0 var(--icon-width);   /* folded */
+    transition: grid-template-columns 250ms ease;
+
+    user-select: none;
+}
+
+.menu-container.active {
+    display: grid;
+    grid-template-columns: var(--menu-width) var(--icon-width);  /* unfolded */
+}
+
+.menus {
+    overflow: hidden;            /* clip content while the column is narrow */
+}
+
+.menus .menu {
+    display: none;
+    width: var(--menu-width);    /* fixed width so text doesn't reflow mid-animation */
+}
+
+.menus .menu.active {
+    display: flex;
+    flex-direction: column;
+}
+
+.icon {
+    background-size: 70%;
+    background-repeat: no-repeat;
+    background-position: center;
+    width: var(--icon-width);
+    aspect-ratio: 1;
+    outline: 1px solid #c6c5c5;
+    cursor: pointer;
+}
+
+.icon.markers { background-image: url(/src/icons/markers.svg); }
+.icon.rain { background-image: url(/src/icons/rain.svg); }
+
+.icon.active { background-color: #ffcd00; }
+
+.menu > .title {
+    font-size: 1.4em;
+    color: #ffcd00;
+    background: #000;
+    width: 66%;
+    padding: .35em 3ch .35em 1.5ch;
+    font-family: "Antonio", sans-serif;
+}
+
+.form-control {
+    line-height: 2em;
+    padding-left: 1ch;
+}

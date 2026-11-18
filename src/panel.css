@@ -106,7 +106,7 @@
 
 .ifis-plt-legend-container {
     display: grid;
-    grid-template-columns: 1fr 15ch;
+    grid-template-columns: 1fr 18ch;
 }
 
 .ifis-dp-plot {
@@ -206,7 +206,6 @@
     list-style: none;
     flex: 1 1 0;
     min-height: 0;
-    overflow-y: auto;
 }
 
 #add-data-source {
@@ -218,17 +217,11 @@
     display: none;
 }
 
-.ifis-dp-row-toggle {
-    cursor: pointer;
-    display: flex;
-    gap: 1ch;
-    align-items: center;
-}
-
 .ifis-dp-row {
     display: flex;
     align-items: center;
     border-top: 1px solid var(--ifis-dp-border);
+    gap: 1ch;
 }
 
 .ifis-dp-row:first-child {
@@ -236,11 +229,15 @@
 }
 
 .ifis-dp-swatch {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
+    flex: none;
+    width: 1em;
+    aspect-ratio: 1 / 1;
     border-radius: 3px;
     background: var(--ifis-dp-color);
+}
+
+.ifis-dp-swatch:hover {
+    cursor: pointer;
 }
 
 .ifis-dp-row.is-hidden .ifis-dp-swatch {
@@ -255,6 +252,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    width: 12ch;
+    display: inline-block;
 }
 
 .ifis-dp-meta {
@@ -322,9 +321,8 @@
 .ifis-dp-icon svg {
     width: 16px;
     height: 16px;
-    fill: none;
     stroke: currentColor;
-    stroke-width: 2;
+    stroke-width: 1.75;
     stroke-linecap: round;
     stroke-linejoin: round;
 }

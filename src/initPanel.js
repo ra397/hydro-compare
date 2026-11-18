@@ -1,7 +1,24 @@
 // State
+import {DataPanel} from "./panel.js";
+
 const panelState = {
     variable: 'stage',
     model: '403'
+};
+
+const labelMap = {
+    'stage': {
+        label: 'Stage',
+        unit: 'ft',
+    },
+    'water_elevation': {
+        label: 'Elevation',
+        unit: 'ft',
+    },
+    'discharge': {
+        label: 'Flow',
+        unit: 'cfs',
+    }
 };
 
 export function getPanelState() {
@@ -10,14 +27,15 @@ export function getPanelState() {
 
 const panelEvents = {
     selectionChanged : new CustomEvent('data-panel:selection-changed'),
-    addSource : new CustomEvent('data-panel:add-source'),
-    panelClosed : new CustomEvent('data-panel:closed'),
 };
 
 // DOM
-(function initPanel() {
+export function initPanel() {
     const panelEl = document.getElementById('data-panel');
     if (!panelEl) return;
+
+    const panel = new DataPanel(panelEl);
+    panel.setAxis(labelMap[panelState.variable].label, labelMap[panelState.variable].unit);
 
     const variableSelect = panelEl.querySelectorAll('.ifis-dp-seg');
     const modelSelect = panelEl.querySelector('.ifis-dp-model select');
@@ -34,6 +52,7 @@ const panelEvents = {
         });
 
         document.dispatchEvent(panelEvents.selectionChanged);
+        panel.setAxis(labelMap[panelState.variable].label, labelMap[panelState.variable].unit);
     });
 
     // Model selection
@@ -41,17 +60,15 @@ const panelEvents = {
         panelState.model = e.target.value;
 
         document.dispatchEvent(panelEvents.selectionChanged);
-    });
-
-    // Add source button
-    const addSourceBtn = panelEl.querySelector('#add-data-source');
-    addSourceBtn.addEventListener('click', () => {
-        document.dispatchEvent(panelEvents.addSource);
+        panel.setAxis(labelMap[panelState.variable].label, labelMap[panelState.variable].unit);
     });
 
     // Close btn
     const closeBtn = panelEl.querySelector('.close-button');
     closeBtn.addEventListener('click', () => {
-        document.dispatchEvent(panelEvents.panelClosed);
+        panel.removeUnpinnedSources();
+        panel.hide();
     });
-})();
+
+    return panel;
+}

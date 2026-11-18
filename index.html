@@ -7,8 +7,8 @@
     <title>Hydrologic data panel</title>
   </head>
   <body>
-  <div id="map"></div>
-  <div id="data-panel">
+    <div id="map"></div>
+    <div id="data-panel">
       <span class="close-button">&times;</span>
       <div class="ifis-dp-toolbar">
         <div class="ifis-dp-segmented">
@@ -25,7 +25,28 @@
           </select>
         </label>
       </div>
-      <button id="add-data-source">Add data source</button>
+    </div>
+    <div class="menu-container">
+      <div class="menus">
+        <div class="menu" data-menu="markers">
+          <div class="title">Monitoring Sites</div>
+          <label class="checkbox form-control">
+            <input type="checkbox" name="usgs_rs" checked/>
+            USGS Gauges
+          </label>
+          <label class="checkbox form-control">
+            <input type="checkbox" name="ifc_rs" checked/>
+            IFC Stream Sensors
+          </label>
+        </div>
+        <div class="menu" data-menu="rain">
+          <div class="title">Rainfall</div>
+        </div>
+      </div>
+      <div class="icons">
+        <div class="icon markers" data-menu="markers"></div>
+        <div class="icon rain" data-menu="rain"></div>
+      </div>
     </div>
     <div id="toast-container"></div>
     <script type="module" src="/src/main.js"></script>

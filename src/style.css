@@ -1,3 +1,4 @@
+@import url('menu.css');
 @import url('toast.css');
 
 body {
@@ -14,16 +15,16 @@ body {
     height: 100vh;
 }
 
-.active {
-    display: block !important;
-}
-
 #data-panel {
     position: absolute;
     top: 1ch;
     right: 1ch;
     z-index: 1;
     display: none;
+}
+
+#data-panel.active {
+    display: block !important;
 }
 
 .close-button {
@@ -44,4 +45,34 @@ body {
 .close-button:hover {
     background-color: #DE5246;
     color: white;
+}
+
+.checkbox {
+    display: grid;
+    grid-template-columns: 1.2em auto;
+    gap: 1em;
+    align-items: center;
+}
+
+input[type="checkbox"] {
+    -webkit-appearance: none;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border: 0.15em solid currentColor;
+    transform: translateY(-0.075em);
+    display: grid;
+    place-content: center;
+}
+
+input[type="checkbox"]::before {
+    content: "";
+    width: 1em;
+    aspect-ratio: 1 / 1;
+    transform: scale(0);
+    transition: 120ms transform ease-in-out;
+    background-color: #ffcd00;
+}
+
+input[type="checkbox"]:checked::before {
+    transform: scale(1);
 }
