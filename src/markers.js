@@ -48,6 +48,10 @@ export class Markers {
         Markers.selected = { collection: this, id: id };
     }
 
+    getStyle() {
+        return this.data.getStyle().icon.url;
+    }
+
     changeStyle(id, svg, size) {
         const feature = this.data.getFeatureById(id);
         if (!feature) return;

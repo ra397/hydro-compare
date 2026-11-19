@@ -40,7 +40,9 @@ function parseTime(value) {
 const toNumber = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 // Converts { timestamps, data } to a Map of epoch seconds -> value.
-function toSeries({ timestamps = [], data = [] } = {}) {
+function toSeries(input) {
+    // API helpers return null on a failed request; treat it as an empty series.
+    const { timestamps = [], data = [] } = input ?? {};
     const series = new Map();
     timestamps.forEach((timestamp, i) => {
         const t = parseTime(timestamp);
@@ -185,7 +187,8 @@ export class DataPanel {
 
     /**
      * Replaces all data sources. Each source looks like:
-     * { id, label, color, observed: { timestamps, data }, forecasted: { timestamps, data } }
+     * { id, label, kind, apiId, observed: { timestamps, data }, forecasted: { timestamps, data } }
+     * kind ('object' | 'segment') and apiId are kept so callers know how to refetch it.
      * Timestamps are ISO-like strings or epoch seconds.
      */
     changeSources(sources) {
@@ -259,7 +262,7 @@ export class DataPanel {
         this.#root.remove();
     }
 
-    #parseSource({ id, label = '', observed, forecasted }) {
+    #parseSource({ id, label = '', kind, apiId, observed, forecasted }) {
         if (id == null || id === '') throw new TypeError('DataPanel: each source needs an id');
 
         const source = this.#sources.get(String(id));
@@ -268,6 +271,8 @@ export class DataPanel {
         if (source) {
             color = source.color;
             label = source.label;
+            kind ??= source.kind;
+            apiId ??= source.apiId;
         }
         else {
             color = this.colors.pop();
@@ -276,6 +281,8 @@ export class DataPanel {
         return {
             id: String(id),
             label,
+            kind,
+            apiId: apiId ?? id,
             color: color,
             visible: this.#sources.get(String(id))?.visible ?? true,
             pinned: this.#sources.get(String(id))?.pinned ?? false,
@@ -533,5 +540,10 @@ export class DataPanel {
 
     get sourceIds() {
         return [...this.#sources].map(source => source[0]);
+    }
+
+    /** What callers need to refetch each source: [{ id, kind, apiId }]. */
+    get sourceRefs() {
+        return [...this.#sources.values()].map(({ id, kind, apiId }) => ({ id, kind, apiId }));
     }
 }

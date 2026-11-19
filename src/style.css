@@ -21,6 +21,7 @@ body {
     right: 1ch;
     z-index: 1;
     display: none;
+    width: fit-content;
 }
 
 #data-panel.active {
@@ -75,4 +76,12 @@ input[type="checkbox"]::before {
 
 input[type="checkbox"]:checked::before {
     transform: scale(1);
+}
+
+#marker-legend {
+    position: absolute;
+    left: 1ch;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
 }

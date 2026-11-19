@@ -10,7 +10,8 @@ export default defineConfig({
     server: {
         proxy: {
             '/ifis2025/api3': ifisProxy,
-            '/ifis2025/api2': ifisProxy
+            '/ifis2025/api2': ifisProxy,
+            '/net-tiles/': ifisProxy,
         },
     },
     build: {
