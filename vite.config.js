@@ -7,11 +7,13 @@ const ifisProxy = {
 }
 
 export default defineConfig({
+    base: '/hydro-compare/',
     server: {
         proxy: {
             '/ifis2025/api3': ifisProxy,
             '/ifis2025/api2': ifisProxy,
             '/net-tiles/': ifisProxy,
+            '/data/': ifisProxy,
         },
     },
     build: {

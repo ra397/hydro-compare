@@ -40,6 +40,26 @@ async function fetchJson(url, description) {
     }
 }
 
+async function fetchArrayBuffer(url, description) {
+    let response;
+    try {
+        response = await fetch(url);
+    } catch (cause) {
+        reportError(`Could not load ${description}: the server could not be reached`, { url, cause });
+    }
+    if (!response.ok) {
+        const reason = STATUS_MESSAGES[response.status] ?? `the server responded with HTTP ${response.status}`;
+        reportError(`Could not load ${description}: ${reason}`, { url, status: response.status });
+        return null;
+    }
+    try {
+        return await response.arrayBuffer();
+    } catch (cause) {
+        reportError(`Could not load ${description}: the response was not valid binary data`, { url, cause });
+        return null;
+    }
+}
+
 async function getRiverObjects() {
     return fetchJson(`/ifis2025/api2/getRvrObj`, 'river objects');
 }
@@ -81,6 +101,11 @@ function getRiverNetworkSegmentData(segment_id, referenceTime, product) {
     );
 }
 
+async function getClickableSegments() {
+    const buf = await fetchArrayBuffer('/data/dat/linkno_202310_strOrd2_sort.dat', 'clickable segments');
+    return new Int32Array(buf);
+}
+
 /**
  * Latest forecast reference time for a product.
  *
@@ -104,4 +129,4 @@ async function getReferenceTime(product) {
     return result.refTime;
 }
 
-export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime, getRiverObjects };
+export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime, getClickableSegments, getRiverObjects };

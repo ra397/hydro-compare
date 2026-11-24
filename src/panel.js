@@ -193,8 +193,8 @@ export class DataPanel {
      */
     changeSources(sources) {
         for (const source of sources) {
-            const parsed = this.#parseSource(source);
-            this.#sources.set(parsed.id, parsed);
+            if (!this.#sources.has(String(source.id))) continue;
+            this.#sources.set(String(source.id), this.#parseSource(source));
         }
         this.#render();
     }

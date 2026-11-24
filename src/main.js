@@ -1,7 +1,6 @@
 import { API } from './api.js';
 import { getPanelState, initPanel, setVariable } from "./initPanel.js";
 import { initMarkers } from "./initMarkers.js";
-import { getLabel, initObjectLabels } from "./objectLabels.js";
 import { initMenu } from "./menu.js";
 import { MarkerLegend } from "./markerLegend.js";
 import { map } from "./map.js";
@@ -11,7 +10,7 @@ const riverObjects = await API.getRiverObjects();
 const panel = initPanel();
 initMenu();
 const { ifcMarkers, usgsMarkers } = initMarkers(riverObjects);
-initObjectLabels(riverObjects);
+const objectLabels = new Map(riverObjects.map(o => [o.ifis_id, o.src_id]));
 const markerLegend = new MarkerLegend(document.querySelector('#marker-legend'), {
     categories: [
         {
@@ -23,18 +22,26 @@ const markerLegend = new MarkerLegend(document.querySelector('#marker-legend'), 
         },
     ],
 });
+
+const clickableSegments = new Set(await API.getClickableSegments());
+const isClickableSegment = (id) => clickableSegments.has(id);
 const riverNetwork = new pbfLayer({
     map,
     name: "parcels",
     tileURL: (zxy) => `/net-tiles/${zxy}.pbf`,
-    extent: { north: 42.0, south: 41.4, east: -91.2, west: -91.9 },
+    extent: {
+        "south": 40.29764644457849,
+        "west": -97.01173778977297,
+        "north": 43.77238135207173,
+        "east": -90.06288525071047,
+    },
     z_min: 6,
     z_max: 18,
     featureStyle: (feature) => ({
-        fillColor: feature.getProperty("type") === "A" ? "#3268a8" : "#a83232",
-        fillOpacity: 0.5,
+        strokeColor: "#005BFF",
+        fillOpacity: 1.0,
         strokeWeight: 1.5,
-        clickable: true,
+        clickable: isClickableSegment(feature.getProperty('lid')),
     }),
     clickEvnt: (lid) => {
         // Segments only have discharge.
@@ -98,7 +105,7 @@ document.addEventListener('marker:selected', (e) => {
         id: api_id,
         kind: 'object',
         apiId: api_id,
-        label: getLabel(api_id),
+        label: objectLabels.get(api_id) ?? api_id,
     });
 });
 
