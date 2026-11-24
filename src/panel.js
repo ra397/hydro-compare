@@ -61,6 +61,18 @@ function latestTime(series) {
     return latest;
 }
 
+// Series colors, assigned in this order to new sources.
+const PALETTE = [
+    "#E69F00", // Orange
+    "#2cd0ec", // Sky Blue
+    "#08ff02", // Bluish Green
+    "#c6b505", // Yellow
+    "#2157f3", // Blue
+    "#D55E00", // Vermillion
+    "#f82c9f", // Reddish Purple
+    "#000000", // Black
+];
+
 function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -136,16 +148,6 @@ export class DataPanel {
     #emptyState = el('div', 'ifis-dp-empty');
     #tooltip = el('div', 'ifis-dp-tooltip');
     #legend = el('ul', 'ifis-dp-legend');
-    colors = [
-        "#E69F00", // Orange
-        "#56B4E9", // Sky Blue
-        "#009E73", // Bluish Green
-        "#F0E442", // Yellow
-        "#0072B2", // Blue
-        "#D55E00", // Vermillion
-        "#CC79A7", // Reddish Purple
-        "#000000"  // Black
-    ];
 
     /**
      * @param {HTMLElement} container
@@ -214,29 +216,25 @@ export class DataPanel {
         }
         this.#sources.set(parsed.id, parsed);
         this.#render();
+        this.#emitSeriesColors();
     }
+
     removeSource(id) {
-        const source = this.#sources.get(String(id));
-        if (!source) return;
-        this.colors.push(source.color);
-        this.#sources.delete(String(id));
+        if (!this.#sources.delete(String(id))) return;
         this.#render();
+        this.#emitSeriesColors();
     }
 
     removeUnpinnedSources() {
         const pinnedSources = new Map();
 
         for (const [id, source] of this.#sources) {
-            if (source.pinned) {
-                pinnedSources.set(id, source);
-            } else {
-                // free up color
-                this.colors.push(source.color);
-            }
+            if (source.pinned) pinnedSources.set(id, source);
         }
 
         this.#sources = pinnedSources;
         this.#render();
+        this.#emitSeriesColors();
     }
 
 
@@ -260,6 +258,18 @@ export class DataPanel {
         this.#plot?.destroy();
         this.#plot = null;
         this.#root.remove();
+        this.#emitSeriesColors(true);
+    }
+
+    /**
+     * Tells the map which features to color: every source (visible or hidden)
+     * while the panel is open, nothing while it is closed or destroyed.
+     */
+    #emitSeriesColors(clear = false) {
+        const series = clear || !this.isOpen
+            ? []
+            : [...this.#sources.values()].map(({ kind, apiId, color }) => ({ kind, apiId, color }));
+        document.dispatchEvent(new CustomEvent('data-panel:series-colors', { detail: { series } }));
     }
 
     #parseSource({ id, label = '', kind, apiId, observed, forecasted }) {
@@ -275,7 +285,8 @@ export class DataPanel {
             apiId ??= source.apiId;
         }
         else {
-            color = this.colors.pop();
+            const used = new Set([...this.#sources.values()].map((s) => s.color));
+            color = PALETTE.find((c) => !used.has(c));
         }
 
         return {
@@ -528,10 +539,12 @@ export class DataPanel {
 
     show() {
         this.container.classList.add('active');
+        this.#emitSeriesColors();
     }
 
     hide() {
         this.container.classList.remove('active');
+        this.#emitSeriesColors();
     }
 
     get isOpen() {

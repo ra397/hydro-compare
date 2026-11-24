@@ -4,6 +4,9 @@ import { decode as geobufDecode } from "geobuf";
 const infoLog = window.infoLog ?? false;
 
 export class pbfLayer {
+    // lid (as string) -> partial style layered over featureStyle, kept across tile reloads
+    #featureOverrides = new Map();
+
     constructor (conf) {
         this.tiles = new Map();
         this.loaded = new Set();
@@ -55,6 +58,36 @@ export class pbfLayer {
         this.updateFeatureStyle(null);
     }
 
+    /** Overrides the style of every loaded (and future) feature with this lid. */
+    setFeatureOverride(lid, style) {
+        const key = String(lid);
+        this.#featureOverrides.set(key, style);
+        this.#forEachFeatureWithLid(key, (layer, feature) => layer.overrideStyle(feature, style));
+    }
+
+    /** Restores the features with this lid to the layer's featureStyle. */
+    clearFeatureOverride(lid) {
+        const key = String(lid);
+        if (!this.#featureOverrides.delete(key)) return;
+        this.#forEachFeatureWithLid(key, (layer, feature) => layer.revertStyle(feature));
+    }
+
+    #forEachFeatureWithLid(key, fn) {
+        this.tiles.forEach((layer) => {
+            layer?.forEach((feature) => {
+                if (String(feature.getProperty('lid')) === key) fn(layer, feature);
+            });
+        });
+    }
+
+    #applyFeatureOverrides(layer) {
+        if (this.#featureOverrides.size === 0) return;
+        layer.forEach((feature) => {
+            const style = this.#featureOverrides.get(String(feature.getProperty('lid')));
+            if (style) layer.overrideStyle(feature, style);
+        });
+    }
+
     applyLayerStyle() {
         // if (infoLog) console.info(`Redrawing PBF layer: ${this.name}, active tiles: ${this.tiles.size}`);
         const zoom = this.map.getZoom();
@@ -93,6 +126,7 @@ export class pbfLayer {
             layer.addGeoJson(geojson);
             // layer.setStyle(f => this.featureStyle(f, this.settledZoom));
             layer.setStyle(this.featureStyle);
+            this.#applyFeatureOverrides(layer);
 
             if (typeof this.clickEvnt === 'function') {
                 layer.addListener('click', event => {

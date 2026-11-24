@@ -1,12 +1,10 @@
 export class Markers {
-    static selected = null;
     static globalClickHandlers = [];
 
-    constructor(map, style, selectedStyle, size) {
+    constructor(map, style, size) {
         this.map = map;
         this.data = new google.maps.Data({ map: map });
         this.clickHandlers = [];
-        this.selectedIcon = this.#toIcon(selectedStyle, size);
 
         // Normal look for every marker in this collection
         this.data.setStyle({
@@ -14,10 +12,9 @@ export class Markers {
             shape: { type: "circle", coords: [size / 2, size / 2, size / 4] },
         });
 
-        // When a marker is clicked: select it, then tell the user's functions
+        // When a marker is clicked, tell the user's functions
         this.data.addListener("click", (event) => {
             const id = event.feature.getId();
-            this.select(id);
             this.clickHandlers.forEach((fn) => fn(id));
             Markers.globalClickHandlers.forEach((fn) => fn(id, this));
         });
@@ -37,17 +34,6 @@ export class Markers {
         Markers.globalClickHandlers.push(fn);
     }
 
-    // Select a marker in this collection (unselects any other, in any collection)
-    select(id) {
-        Markers.clearSelection();
-
-        const feature = this.data.getFeatureById(id);
-        if (!feature) return;
-
-        this.data.overrideStyle(feature, { icon: this.selectedIcon, zIndex: 999 });
-        Markers.selected = { collection: this, id: id };
-    }
-
     getStyle() {
         return this.data.getStyle().icon.url;
     }
@@ -59,17 +45,12 @@ export class Markers {
         this.data.overrideStyle(feature, { icon: this.#toIcon(svg, size) });
     }
 
-    resetStyles() {
-        this.data.revertStyle();
-    }
+    // Restore one marker to the collection's default style
+    restoreStyle(id) {
+        const feature = this.data.getFeatureById(id);
+        if (!feature) return;
 
-    // Unselect whatever is selected, in whichever collection
-    static clearSelection() {
-        const current = Markers.selected;
-        if (current) {
-            current.collection.data.revertStyle();
-            Markers.selected = null;
-        }
+        this.data.revertStyle(feature);
     }
 
     hideAll() {

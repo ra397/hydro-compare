@@ -9,7 +9,7 @@ import { pbfLayer } from "./pbfLayer.js";
 const riverObjects = await API.getRiverObjects();
 const panel = initPanel();
 initMenu();
-const { ifcMarkers, usgsMarkers } = initMarkers(riverObjects);
+const { ifcMarkers, usgsMarkers, objectCollection, circleSvg, SIZE } = initMarkers(riverObjects);
 const objectLabels = new Map(riverObjects.map(o => [o.ifis_id, o.src_id]));
 const markerLegend = new MarkerLegend(document.querySelector('#marker-legend'), {
     categories: [
@@ -38,7 +38,7 @@ const riverNetwork = new pbfLayer({
     z_min: 6,
     z_max: 18,
     featureStyle: (feature) => ({
-        strokeColor: "#005BFF",
+        strokeColor: "#46bcec",
         fillOpacity: 1.0,
         strokeWeight: 1.5,
         clickable: isClickableSegment(feature.getProperty('lid')),
@@ -55,6 +55,33 @@ const riverNetwork = new pbfLayer({
     },
 });
 riverNetwork.show();
+
+// Map features currently drawn in a series color: `${kind}:${apiId}` -> { kind, apiId, color }
+let coloredFeatures = new Map();
+
+function colorFeature({ kind, apiId, color }) {
+    if (kind === 'segment') riverNetwork.setFeatureOverride(apiId, { strokeColor: color });
+    else objectCollection.get(apiId)?.changeStyle(apiId, circleSvg(color), SIZE);
+}
+
+function restoreFeature({ kind, apiId }) {
+    if (kind === 'segment') riverNetwork.clearFeatureOverride(apiId);
+    else objectCollection.get(apiId)?.restoreStyle(apiId);
+}
+
+// The panel sends every series while open and an empty list while closed;
+// only features whose color actually changed are touched.
+document.addEventListener('data-panel:series-colors', (e) => {
+    const next = new Map(e.detail.series.map((s) => [`${s.kind}:${s.apiId}`, s]));
+
+    for (const [key, entry] of coloredFeatures) {
+        if (next.get(key)?.color !== entry.color) restoreFeature(entry);
+    }
+    for (const [key, entry] of next) {
+        if (coloredFeatures.get(key)?.color !== entry.color) colorFeature(entry);
+    }
+    coloredFeatures = next;
+});
 
 /**
  * Fetches the series for one panel source, using the API that matches its kind:
