@@ -1,18 +1,15 @@
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import './panel.css';
-import {showToast} from "./toast.js";
+import { showToast } from "./toast.js";
 
 const TOOLTIP_DELAY_MS = 500;
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const PIN_PATH = `
-  <path d="M13.3 2.93C13.98 1.85 15.5 1.67 16.42 2.58L21.35 7.5C22.25 8.42 22.08 9.94 20.99 10.62L16.43 13.46C15.96 13.76 15.84 14.37 16 14.9 16.33 15.76 16.64 17.15 16.1 18.55 15.91 19.07 15.48 19.33 15 19.36 14.53 19.39 14 19.19 13.6 18.8L5.12 10.31C4.73 9.93 4.54 9.4 4.56 8.9 4.6 8.45 4.85 8 5.37 7.8 6.77 7.28 8.17 7.6 9.03 7.9 9.5 8.09 10.14 7.98 10.46 7.49Z"/>
-  <path d="M9.36 14.56 2 21.92"/>`;
-
-const OUTLINE_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
-</svg>`;
-
-const FILLED_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="black" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
+const PIN = `<svg class="pin" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+  <g class="pin-shape">
+      <path d="M13.3 2.93C13.98 1.85 15.5 1.67 16.42 2.58L21.35 7.5C22.25 8.42 22.08 9.94 20.99 10.62L16.43 13.46C15.96 13.76 15.84 14.37 16 14.9 16.33 15.76 16.64 17.15 16.1 18.55 15.91 19.07 15.48 19.33 15 19.36 14.53 19.39 14 19.19 13.6 18.8L5.12 10.31C4.73 9.93 4.54 9.4 4.56 8.9 4.6 8.45 4.85 8 5.37 7.8 6.77 7.28 8.17 7.6 9.03 7.9 9.5 8.09 10.14 7.98 10.46 7.49Z"/>
+      <path d="M9.36 14.56 2 21.92"/>
+  </g>
 </svg>`;
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -53,12 +50,12 @@ function toSeries(input) {
 
 const hasValue = (series) => [...series.values()].some((v) => v != null);
 
-function latestTime(series) {
-    let latest = null;
+function earliestTime(series) {
+    let earliest = null;
     for (const [t, v] of series) {
-        if (v != null && (latest == null || t > latest)) latest = t;
+        if (v != null && (earliest == null || t < earliest)) earliest = t;
     }
-    return latest;
+    return earliest;
 }
 
 // Series colors, assigned in this order to new sources.
@@ -323,8 +320,8 @@ export class DataPanel {
             pin.type = 'button';
             pin.dataset.action = 'pin-click';
 
-            if (source.pinned) pin.innerHTML = FILLED_PIN;
-            else pin.innerHTML = OUTLINE_PIN;
+            pin.innerHTML = PIN;
+            pin.querySelector('.pin').classList.toggle('is-pinned', source.pinned);
 
             const remove = el('button', 'ifis-dp-icon');
             remove.type = 'button';
@@ -356,20 +353,17 @@ export class DataPanel {
         const times = new Set(visible.flatMap((s) => [...s.observed.keys(), ...s.forecasted.keys()]));
         const xs = Float64Array.from(times).sort();
 
-        let latestObs = null;
+        let forecastStart = null;
         const items = visible.map((source) => {
             const obs = Array.from(xs, (t) => source.observed.get(t));
-            const fcRaw = Array.from(xs, (t) => source.forecasted.get(t));
-            const fc = [...fcRaw];
-            const last = latestTime(source.observed);
-            if (last != null) {
-                latestObs = latestObs == null ? last : Math.max(latestObs, last);
-                // Seed the forecast with the last observation so the two lines join.
-                if (hasValue(source.forecasted)) fc[xs.indexOf(last)] = source.observed.get(last);
+            const fc = Array.from(xs, (t) => source.forecasted.get(t));
+            const first = earliestTime(source.forecasted);
+            if (first != null) {
+                forecastStart = forecastStart == null ? first : Math.min(forecastStart, first);
             }
-            return { source, obs, fc, fcRaw };
+            return { source, obs, fc, fcRaw: fc };
         });
-        return { xs, items, latestObs };
+        return { xs, items, forecastStart };
     }
 
     #emptyMessage() {
@@ -407,7 +401,15 @@ export class DataPanel {
 
         // Axes are drawn on canvas, which can't resolve CSS vars; read the computed color.
         const muted = getComputedStyle(this.#root).getPropertyValue('--ifis-dp-text-muted').trim() || '#555';
-        const axis = { stroke: muted, grid: { stroke: 'rgba(128,128,128,0.15)' }, ticks: { stroke: 'rgba(128,128,128,0.3)' } };
+        const axis = {
+            stroke: muted,
+            grid: {
+                show: true,
+                stroke: "rgba(0, 0, 0, 0.08)",
+                width: 0.8,
+            },
+            ticks: { show: false },
+        };
         const axisLabel = this.#unit ? `${this.#yLabel} (${this.#unit})`.trim() : this.#yLabel;
 
         const series = [{}];
@@ -439,14 +441,14 @@ export class DataPanel {
                 {
                     ...axis,
                     values: this.#getXTicks(),
-                    labelSize: 10,
-                    labelGap: -10,
+                    size: 20,
+                    gap: 7.5,
                 },
                 {
                     ...axis,
                     label: axisLabel,
-                    labelSize: 10,
-                    labelGap: -10,
+                    size: 45,
+                    labelGap: 2,
                 }
             ],
             series,
@@ -460,7 +462,7 @@ export class DataPanel {
     }
 
     #drawForecastShade(u) {
-        const t = this.#model.latestObs;
+        const t = this.#model.forecastStart;
         if (t == null) return;
         const { left, top, width, height } = u.bbox;
         const x = Math.max(left, Math.round(u.valToPos(t, 'x', true)));
