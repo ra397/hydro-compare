@@ -1,4 +1,6 @@
-import { showToast } from "./toast.js";
+import {showToast} from "./toast.js";
+import {PbfReader} from "pbf";
+import {decode as geobufDecode} from "geobuf";
 
 const BASE_URL = '/ifis2025/api3';
 
@@ -106,6 +108,12 @@ async function getClickableSegments() {
     return new Int32Array(buf);
 }
 
+async function getBasinGeom(linkno) {
+    const buf = await fetchArrayBuffer(`/ifis2025/api2/net-basin/?linkno=${linkno}`, 'basin geometry');
+    const pbf = new PbfReader(new Uint8Array(buf));
+    return geobufDecode(pbf);
+}
+
 /**
  * Latest forecast reference time for a product.
  *
@@ -129,4 +137,5 @@ async function getReferenceTime(product) {
     return result.refTime;
 }
 
-export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime, getClickableSegments, getRiverObjects };
+export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime,
+    getClickableSegments, getRiverObjects, getBasinGeom };

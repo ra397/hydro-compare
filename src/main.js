@@ -5,12 +5,14 @@ import { initMenu } from "./menu.js";
 import { MarkerLegend } from "./markerLegend.js";
 import { map } from "./map.js";
 import { pbfLayer } from "./pbfLayer.js";
+import { displayBasin } from "./basinBoundary.js";
 
 const riverObjects = await API.getRiverObjects();
 const panel = initPanel();
 initMenu();
 const { ifcMarkers, usgsMarkers, objectCollection, circleSvg, SIZE } = initMarkers(riverObjects);
 const objectLabels = new Map(riverObjects.map(o => [o.ifis_id, o.src_id]));
+const objectLinkNo = new Map(riverObjects.map(o => [o.ifis_id, o.link_id]));
 const markerLegend = new MarkerLegend(document.querySelector('#marker-legend'), {
     categories: [
         {
@@ -25,6 +27,8 @@ const markerLegend = new MarkerLegend(document.querySelector('#marker-legend'), 
 
 const clickableSegments = new Set(await API.getClickableSegments());
 const isClickableSegment = (id) => clickableSegments.has(id);
+const SEGMENT_STYLE = { strokeColor: "#46bcec80", strokeWeight: 1.5, clickable: false };
+const CLICKABLE_SEGMENT_STYLE = { ... SEGMENT_STYLE, strokeColor: "#46bcecff", clickable: true };
 const riverNetwork = new pbfLayer({
     map,
     name: "parcels",
@@ -37,13 +41,8 @@ const riverNetwork = new pbfLayer({
     },
     z_min: 6,
     z_max: 18,
-    featureStyle: (feature) => ({
-        strokeColor: "#46bcec",
-        fillOpacity: 1.0,
-        strokeWeight: 1.5,
-        clickable: isClickableSegment(feature.getProperty('lid')),
-    }),
-    clickEvnt: (lid) => {
+    featureStyle: (f) => isClickableSegment(f.getProperty('lid')) ? CLICKABLE_SEGMENT_STYLE : SEGMENT_STYLE,
+    clickEvnt: async (lid) => {
         // Segments only have discharge.
         setVariable('discharge');
         showSource({
@@ -52,6 +51,8 @@ const riverNetwork = new pbfLayer({
             apiId: lid,
             label: `${lid}`,
         });
+        const geojson = await API.getBasinGeom(lid);
+        displayBasin(map, geojson);
     },
 });
 riverNetwork.show();
@@ -125,8 +126,8 @@ document.addEventListener('data-panel:selection-changed', async () => {
     panel.changeSources(sources);
 });
 
-document.addEventListener('marker:selected', (e) => {
-    const { api_id } = e.detail;
+document.addEventListener('marker:selected', async (e) => {
+    const {api_id} = e.detail;
     setVariable('stage');
     showSource({
         id: api_id,
@@ -134,6 +135,9 @@ document.addEventListener('marker:selected', (e) => {
         apiId: api_id,
         label: objectLabels.get(api_id) ?? api_id,
     });
+    const linkno = objectLinkNo.get(api_id);
+    const geojson = await API.getBasinGeom(linkno);
+    displayBasin(map, geojson);
 });
 
 const markerCollections = { usgs: usgsMarkers, ifc: ifcMarkers };
