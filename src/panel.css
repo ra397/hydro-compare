@@ -80,6 +80,21 @@
     color: var(--ifis-dp-text-muted);
 }
 
+.ifis-dp-focus {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ifis-dp-text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.ifis-dp-focus input {
+    margin: 0;
+    accent-color: var(--ifis-dp-accent);
+    cursor: pointer;
+}
+
 .ifis-dp-model select {
     padding: 4px 8px;
     background: var(--ifis-dp-bg);
@@ -89,7 +104,8 @@
 }
 
 .ifis-dp button:focus-visible,
-.ifis-dp select:focus-visible {
+.ifis-dp select:focus-visible,
+.ifis-dp input:focus-visible {
     outline: 2px solid var(--ifis-dp-accent);
     outline-offset: 1px;
 }

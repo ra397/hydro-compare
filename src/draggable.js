@@ -3,7 +3,7 @@ import './draggable.css';
 export function makeDraggable(draggable, handle) {
     let offsetX, offsetY;
     handle.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || event.target.closest('button, input, select, textarea, a')) return;
+        if (event.button !== 0 || event.target.closest('button, input, select, textarea, a, label')) return;
 
         const rect = draggable.getBoundingClientRect();
         offsetX = event.clientX - rect.left;

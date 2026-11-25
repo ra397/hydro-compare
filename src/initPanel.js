@@ -4,7 +4,8 @@ import {makeDraggable} from "./draggable.js";
 
 const panelState = {
     variable: 'stage',
-    model: '403'
+    model: '403',
+    focusMode: false,
 };
 
 const labelMap = {
@@ -36,6 +37,7 @@ export function setVariable(variable) {
 
 const panelEvents = {
     selectionChanged : new CustomEvent('data-panel:selection-changed'),
+    focusModeChanged : (enabled) => new CustomEvent('data-panel:focus-mode', { detail: { enabled } }),
 };
 
 // DOM
@@ -79,6 +81,14 @@ export function initPanel() {
 
         document.dispatchEvent(panelEvents.selectionChanged);
         panel.setAxis(labelMap[panelState.variable].label, labelMap[panelState.variable].unit);
+    });
+
+    // Focus mode: hide markers that are not data sources on the plot
+    const focusCheckbox = panelEl.querySelector('.ifis-dp-focus input');
+    focusCheckbox.checked = panelState.focusMode;
+    focusCheckbox.addEventListener('change', () => {
+        panelState.focusMode = focusCheckbox.checked;
+        document.dispatchEvent(panelEvents.focusModeChanged(panelState.focusMode));
     });
 
     // Close btn

@@ -1,16 +1,25 @@
 export class Markers {
     static globalClickHandlers = [];
 
+    #icon;
+    #shape;
+    #filter = null;
+    #styleFn = (feature) => ({
+        icon: this.#icon,
+        shape: this.#shape,
+        visible: this.#filter ? this.#filter(feature.getId()) : true,
+    });
+
     constructor(map, style, size) {
         this.map = map;
         this.data = new google.maps.Data({ map: map });
         this.clickHandlers = [];
 
-        // Normal look for every marker in this collection
-        this.data.setStyle({
-            icon: this.#toIcon(style, size),
-            shape: { type: "circle", coords: [size / 2, size / 2, size / 4] },
-        });
+        // Normal look for every marker in this collection; markers rejected
+        // by the filter (see setFilter) are hidden.
+        this.#icon = this.#toIcon(style, size);
+        this.#shape = { type: "circle", coords: [size / 2, size / 2, size / 4] };
+        this.data.setStyle(this.#styleFn);
 
         // When a marker is clicked, tell the user's functions
         this.data.addListener("click", (event) => {
@@ -35,7 +44,17 @@ export class Markers {
     }
 
     getStyle() {
-        return this.data.getStyle().icon.url;
+        return this.#icon.url;
+    }
+
+    /**
+     * Shows only markers whose id passes `fn`; null shows every marker.
+     * Independent of per-marker style overrides and of hideAll/showAll.
+     */
+    setFilter(fn) {
+        if (fn === this.#filter) return;
+        this.#filter = fn;
+        this.data.setStyle(this.#styleFn); // re-evaluates every feature
     }
 
     changeStyle(id, svg, size) {

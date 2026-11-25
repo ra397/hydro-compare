@@ -82,7 +82,25 @@ document.addEventListener('data-panel:series-colors', (e) => {
         if (coloredFeatures.get(key)?.color !== entry.color) colorFeature(entry);
     }
     coloredFeatures = next;
+    applyFocus();
 });
+
+/**
+ * Focus mode: only markers that are panel sources (visible or hidden on the plot)
+ * stay on the map. Inert while the panel is closed or has no marker sources, so
+ * the user can always click a marker to get back in.
+ */
+function applyFocus() {
+    const plotted = new Set(
+        [...coloredFeatures.values()].filter((s) => s.kind === 'object').map((s) => s.apiId),
+    );
+    const active = getPanelState().focusMode && panel.isOpen && plotted.size > 0;
+    const filter = active ? (id) => plotted.has(id) : null;
+    usgsMarkers.setFilter(filter);
+    ifcMarkers.setFilter(filter);
+}
+
+document.addEventListener('data-panel:focus-mode', applyFocus);
 
 /**
  * Fetches the series for one panel source, using the API that matches its kind:
