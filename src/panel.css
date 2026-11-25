@@ -14,8 +14,8 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
+    gap: 4px;
+    padding: 6px;
     background: var(--ifis-dp-bg);
     color: var(--ifis-dp-text);
     border: 1px solid var(--ifis-dp-border);
@@ -24,7 +24,7 @@
     font-size: 14px;
     text-align: left;
 
-    width: 890px;
+    width: 690px;
 }
 
 .ifis-dp *,
@@ -46,7 +46,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    margin-right: 1em;
+    margin-right: 2em;
 }
 
 .ifis-dp-toolbar[hidden] {
@@ -62,7 +62,7 @@
 }
 
 .ifis-dp-seg {
-    padding: 4px 12px;
+    padding: 2px 8px;
     background: transparent;
     border: 0;
     border-radius: 6px;
@@ -106,7 +106,7 @@
 
 .ifis-plt-legend-container {
     display: grid;
-    grid-template-columns: 1fr 18ch;
+    grid-template-columns: 1fr 17ch;
 }
 
 .ifis-dp-plot {
@@ -219,9 +219,11 @@
 
 .ifis-dp-row {
     display: flex;
+    justify-content: space-between;
     align-items: center;
     border-top: 1px solid var(--ifis-dp-border);
-    gap: 1ch;
+    line-height: 2;
+    gap: 0.5ch;
 }
 
 .ifis-dp-row:first-child {
@@ -252,7 +254,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    width: 12ch;
     display: inline-block;
 }
 
@@ -303,8 +304,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 20px;
+    aspect-ratio: 1 / 1;
     padding: 0;
     background: transparent;
     border: 0;
@@ -325,21 +326,4 @@
     stroke-width: 1.75;
     stroke-linecap: round;
     stroke-linejoin: round;
-}
-
-@media (max-width: 520px) {
-    .ifis-dp-row {
-        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-        grid-template-areas:
-      'swatch label label toggle remove'
-      '.      meta  status status status';
-        row-gap: 0;
-    }
-
-    .ifis-dp-row > .ifis-dp-swatch { grid-area: swatch; }
-    .ifis-dp-row > .ifis-dp-label { grid-area: label; }
-    .ifis-dp-row > .ifis-dp-meta { grid-area: meta; }
-    .ifis-dp-row > .ifis-dp-status { grid-area: status; }
-    .ifis-dp-row > [data-action='toggle'] { grid-area: toggle; }
-    .ifis-dp-row > [data-action='remove'] { grid-area: remove; }
 }

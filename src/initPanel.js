@@ -45,7 +45,9 @@ export function initPanel() {
 
     makeDraggable(panelEl, panelEl.querySelector('.ifis-dp-toolbar'));
 
-    const panel = new DataPanel(panelEl);
+    const panel = new DataPanel(panelEl, {
+        height: 325,
+    });
     panel.setAxis(labelMap[panelState.variable].label, labelMap[panelState.variable].unit);
 
     const variableSelect = panelEl.querySelectorAll('.ifis-dp-seg');

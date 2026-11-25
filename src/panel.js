@@ -9,10 +9,10 @@ const PIN_PATH = `
   <path d="M13.3 2.93C13.98 1.85 15.5 1.67 16.42 2.58L21.35 7.5C22.25 8.42 22.08 9.94 20.99 10.62L16.43 13.46C15.96 13.76 15.84 14.37 16 14.9 16.33 15.76 16.64 17.15 16.1 18.55 15.91 19.07 15.48 19.33 15 19.36 14.53 19.39 14 19.19 13.6 18.8L5.12 10.31C4.73 9.93 4.54 9.4 4.56 8.9 4.6 8.45 4.85 8 5.37 7.8 6.77 7.28 8.17 7.6 9.03 7.9 9.5 8.09 10.14 7.98 10.46 7.49Z"/>
   <path d="M9.36 14.56 2 21.92"/>`;
 
-const OUTLINE_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
+const OUTLINE_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
 </svg>`;
 
-const FILLED_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="black" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
+const FILLED_PIN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="black" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">${PIN_PATH}
 </svg>`;
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -312,8 +312,6 @@ export class DataPanel {
             const row = el('li', `ifis-dp-row${source.visible ? '' : ' is-hidden'} is-ready`);
             row.dataset.id = source.id;
 
-            console.log(source);
-
             const label = el('span', 'ifis-dp-label', source.label);
             label.title = source.label;
 
@@ -325,7 +323,6 @@ export class DataPanel {
             pin.type = 'button';
             pin.dataset.action = 'pin-click';
 
-            console.log(source.pinned);
             if (source.pinned) pin.innerHTML = FILLED_PIN;
             else pin.innerHTML = OUTLINE_PIN;
 
@@ -386,6 +383,15 @@ export class DataPanel {
         return Math.max(200, Math.floor(this.#plotWrap.clientWidth));
     }
 
+    #getXTicks() {
+        const DAY = 86400;
+        const dayFmt = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' });
+        const hourFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
+
+        return (u, splits, axisIdx, space, incr) =>
+            splits.map((t) => (incr >= DAY ? dayFmt : hourFmt).format(new Date(t * 1000)));
+    }
+
     #renderPlot() {
         this.#hideTooltip();
         this.#plot?.destroy();
@@ -429,7 +435,20 @@ export class DataPanel {
                 x: { time: true },
                 y: { range: yRange },
             },
-            axes: [axis, { ...axis, label: axisLabel, size: 60 }],
+            axes: [
+                {
+                    ...axis,
+                    values: this.#getXTicks(),
+                    labelSize: 10,
+                    labelGap: -10,
+                },
+                {
+                    ...axis,
+                    label: axisLabel,
+                    labelSize: 10,
+                    labelGap: -10,
+                }
+            ],
             series,
             hooks: {
                 drawClear: [(u) => this.#drawForecastShade(u)],
