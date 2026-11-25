@@ -10,8 +10,8 @@ const mapEl = document.getElementById('map');
 export const map = new google.maps.Map(mapEl, {
     center: { lat: 42.0656, lng: -93.38978 },
     zoom: 8,
-    minZoom: 5,
-    maxZoom: 18,
+    minZoom: 7,
+    maxZoom: 15,
     clickableIcons: false,
     streetViewControl: false,
     cameraControl: false,

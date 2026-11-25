@@ -56,7 +56,7 @@
     width: 66%;
     padding: .35em 3ch .35em 1.5ch;
     margin-bottom: 0.35em;
-    font-family: "Antonio", sans-serif;
+    font-family: Antonio, Antonio-fallback, sans-serif;
 }
 
 .form-control {
