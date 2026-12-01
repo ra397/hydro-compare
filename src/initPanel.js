@@ -3,12 +3,17 @@ import {DataPanel} from "./panel.js";
 import {makeDraggable} from "./draggable.js";
 
 const panelState = {
-    variable: 'stage',
+    variable: 'discharge',
     model: '403',
     focusMode: false,
 };
 
+// Key order is the preference order when picking a fallback variable.
 const labelMap = {
+    'discharge': {
+        label: 'Flow',
+        unit: 'cfs',
+    },
     'stage': {
         label: 'Stage',
         unit: 'ft',
@@ -17,10 +22,6 @@ const labelMap = {
         label: 'Elevation',
         unit: 'ft',
     },
-    'discharge': {
-        label: 'Flow',
-        unit: 'cfs',
-    }
 };
 
 export function getPanelState() {
@@ -69,9 +70,21 @@ export function initPanel() {
         panel.setAxis(labelMap[panelState.variable].label, labelMap[panelState.variable].unit);
     };
 
+    // Disable variables that no source on the panel has. If the selected one
+    // became unavailable (e.g. its source was removed), switch to one that is.
+    document.addEventListener('data-panel:sources-changed', () => {
+        const available = panel.availableVariables(Object.keys(labelMap));
+        variableSelect.forEach((btn) => {
+            btn.disabled = available != null && !available.has(btn.dataset.variable);
+        });
+        if (available?.size && !available.has(panelState.variable)) {
+            applyVariable(Object.keys(labelMap).find((v) => available.has(v)));
+        }
+    });
+
     panelEl.querySelector('.ifis-dp-segmented').addEventListener('click', (e) => {
         const btn = e.target.closest('.ifis-dp-seg');
-        if (!btn) return;
+        if (!btn || btn.disabled) return;
         applyVariable(btn.dataset.variable);
     });
 
@@ -94,7 +107,6 @@ export function initPanel() {
     // Close btn
     const closeBtn = panelEl.querySelector('.close-button');
     closeBtn.addEventListener('click', () => {
-        panel.removeUnpinnedSources();
         panel.hide();
     });
 

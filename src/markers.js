@@ -57,11 +57,12 @@ export class Markers {
         this.data.setStyle(this.#styleFn); // re-evaluates every feature
     }
 
-    changeStyle(id, svg, size) {
+    // extra: other Data style options for this marker, e.g. { zIndex }
+    changeStyle(id, svg, size, extra = {}) {
         const feature = this.data.getFeatureById(id);
         if (!feature) return;
 
-        this.data.overrideStyle(feature, { icon: this.#toIcon(svg, size) });
+        this.data.overrideStyle(feature, { icon: this.#toIcon(svg, size), ...extra });
     }
 
     // Restore one marker to the collection's default style

@@ -103,6 +103,24 @@ function getRiverNetworkSegmentData(segment_id, referenceTime, product) {
     );
 }
 
+/**
+ * Variables available for a river object (gauge). Only river objects have this
+ * endpoint; network segments only have discharge.
+ *
+ * @param {number|string} object_id
+ * @param {400|401|402|403} [product] Limit the check to one product.
+ * @returns {Promise<{stage: 0|1, water_elevation: 0|1, discharge: 0|1}|null>}
+ *   null if the request failed.
+ */
+async function getRiverObjectVariables(object_id, product) {
+    const params = new URLSearchParams({ oid: object_id });
+    if (product != null) params.set('product', product);
+    return fetchJson(
+        `${BASE_URL}/river/variables?${params}`,
+        `available variables for river object ${object_id}`,
+    );
+}
+
 async function getClickableSegments() {
     const buf = await fetchArrayBuffer('/data/dat/linkno_202310_strOrd2_sort.dat', 'clickable segments');
     return new Int32Array(buf);
@@ -137,5 +155,5 @@ async function getReferenceTime(product) {
     return result.refTime;
 }
 
-export const API = { getRiverObjectData, getRiverNetworkSegmentData, getReferenceTime,
+export const API = { getRiverObjectData, getRiverObjectVariables, getRiverNetworkSegmentData, getReferenceTime,
     getClickableSegments, getRiverObjects, getBasinGeom };

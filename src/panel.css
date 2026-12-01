@@ -67,6 +67,15 @@
     color: var(--ifis-dp-text);
 }
 
+.ifis-dp-seg:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.ifis-dp-seg:disabled:hover {
+    color: var(--ifis-dp-text-muted);
+}
+
 .ifis-dp-seg.selected {
     background: var(--ifis-dp-bg);
     color: var(--ifis-dp-text);
@@ -114,7 +123,7 @@
 
 .ifis-plt-legend-container {
     display: grid;
-    grid-template-columns: 1fr 15ch;
+    grid-template-columns: 1fr 12ch;
 }
 
 .ifis-dp-plot {
@@ -336,16 +345,6 @@
     stroke-width: 1.75;
     stroke-linecap: round;
     stroke-linejoin: round;
-}
-
-.pin .pin-shape {
-    fill: transparent;
-    transform-origin: 12px 12px;
-}
-
-.pin.is-pinned .pin-shape {
-    fill: black;
-    transform: rotate(-45deg); /* use -45deg if it tilts the other way */
 }
 
 .uplot .u-over {

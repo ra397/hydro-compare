@@ -4,13 +4,11 @@ import './panel.css';
 import { showToast } from "./toast.js";
 
 const TOOLTIP_DELAY_MS = 500;
-const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const PIN = `<svg class="pin" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
-  <g class="pin-shape">
-      <path d="M13.3 2.93C13.98 1.85 15.5 1.67 16.42 2.58L21.35 7.5C22.25 8.42 22.08 9.94 20.99 10.62L16.43 13.46C15.96 13.76 15.84 14.37 16 14.9 16.33 15.76 16.64 17.15 16.1 18.55 15.91 19.07 15.48 19.33 15 19.36 14.53 19.39 14 19.19 13.6 18.8L5.12 10.31C4.73 9.93 4.54 9.4 4.56 8.9 4.6 8.45 4.85 8 5.37 7.8 6.77 7.28 8.17 7.6 9.03 7.9 9.5 8.09 10.14 7.98 10.46 7.49Z"/>
-      <path d="M9.36 14.56 2 21.92"/>
-  </g>
-</svg>`;
+// Plot hover → map highlight: a trace counts if it is within HOVER_PROX_PX of the cursor
+// (vertically), and traces within HOVER_TIE_PX of the nearest one are highlighted together.
+const HOVER_PROX_PX = 30;
+const HOVER_TIE_PX = 6;
+const DELETE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M9 4l1-1.5h4L15 4M5 4l1.89 16.13A1 1 0 0 0 7.88 21h8.24a1 1 0 0 0 .99-.87L19 4"/></svg>';
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -48,6 +46,19 @@ function toSeries(input) {
     return series;
 }
 
+// Fixed plot window around "now", so the x range is the same whether or not data is missing.
+const HOUR = 3600;
+const OBSERVED_SPAN = 10 * 24 * HOUR;
+const FORECAST_SPAN = 5 * 24 * HOUR;
+
+// Fills an empty series with hourly null values over [start, end], so its part of the
+// time range is still drawn (as a gap) when the API returned no data.
+function fillEmpty(series, start, end) {
+    if (series.size > 0) return series;
+    for (let t = start; t <= end; t += HOUR) series.set(t, null);
+    return series;
+}
+
 const hasValue = (series) => [...series.values()].some((v) => v != null);
 
 function earliestTime(series) {
@@ -60,14 +71,11 @@ function earliestTime(series) {
 
 // Series colors, assigned in this order to new sources.
 const PALETTE = [
-    "#E69F00", // Orange
-    "#2cd0ec", // Sky Blue
-    "#08ff02", // Bluish Green
-    "#c6b505", // Yellow
-    "#2157f3", // Blue
-    "#D55E00", // Vermillion
-    "#f82c9f", // Reddish Purple
-    "#000000", // Black
+    "#911EB4",
+    "#FF0000",
+    "#FF7F00",
+    "#000000",
+    "#FFFF00",
 ];
 
 function el(tag, className, text) {
@@ -137,8 +145,9 @@ export class DataPanel {
     #unit;
     #height;
     #plot = null;
-    #model = null; // { xs, items, latestObs } for the current plot
+    #model = null;
     #tooltipTimer = 0;
+    #hoveredIds = []; // sources under the pointer (legend row, or nearest plot trace(s))
     #resizeObserver;
     #root = el('div', 'ifis-dp');
     #plotWrap = el('div', 'ifis-dp-plot');
@@ -175,7 +184,15 @@ export class DataPanel {
 
         this.#legend.addEventListener('click', (e) => this.#onLegendClick(e));
         this.#plotWrap.addEventListener('dblclick', (e) => this.#onDblClick(e));
-        this.#plotWrap.addEventListener('mouseleave', () => this.#hideTooltip());
+        this.#plotWrap.addEventListener('mouseleave', () => {
+            this.#hideTooltip();
+            this.#setHovered([]);
+        });
+        this.#legend.addEventListener('mouseover', (e) => {
+            const id = e.target.closest('[data-id]')?.dataset.id;
+            this.#setHovered(id == null ? [] : [id]);
+        });
+        this.#legend.addEventListener('mouseleave', () => this.#setHovered([]));
 
         this.#resizeObserver = new ResizeObserver(() => {
             this.#plot?.setSize({ width: this.#plotWidth(), height: this.#height });
@@ -206,6 +223,8 @@ export class DataPanel {
 
     /** Adds a data source or replaces the one with the same id. */
     addSource(source) {
+        console.log("Adding source:", source);
+
         const parsed = this.#parseSource(source);
         if (parsed.color === undefined) {
             showToast("Limit reached.");
@@ -214,32 +233,18 @@ export class DataPanel {
         this.#sources.set(parsed.id, parsed);
         this.#render();
         this.#emitSeriesColors();
+        this.#emitSourcesChanged();
     }
 
     removeSource(id) {
         if (!this.#sources.delete(String(id))) return;
         this.#render();
         this.#emitSeriesColors();
-    }
+        this.#emitSourcesChanged();
 
-    removeUnpinnedSources() {
-        const pinnedSources = new Map();
-
-        for (const [id, source] of this.#sources) {
-            if (source.pinned) pinnedSources.set(id, source);
+        if (this.#sources.size === 0) {
+            this.hide();
         }
-
-        this.#sources = pinnedSources;
-        this.#render();
-        this.#emitSeriesColors();
-    }
-
-
-    togglePinned(id) {
-        const source = this.#sources.get(String(id));
-        if (!source) return;
-        source.pinned = !source.pinned;
-        this.#render();
     }
 
     toggleVisible(id) {
@@ -269,7 +274,12 @@ export class DataPanel {
         document.dispatchEvent(new CustomEvent('data-panel:series-colors', { detail: { series } }));
     }
 
-    #parseSource({ id, label = '', kind, apiId, observed, forecasted }) {
+    // Tells listeners (the variable buttons) that the set of sources changed.
+    #emitSourcesChanged() {
+        document.dispatchEvent(new CustomEvent('data-panel:sources-changed'));
+    }
+
+    #parseSource({ id, label = '', kind, apiId, variables, observed, forecasted }) {
         if (id == null || id === '') throw new TypeError('DataPanel: each source needs an id');
 
         const source = this.#sources.get(String(id));
@@ -280,6 +290,7 @@ export class DataPanel {
             label = source.label;
             kind ??= source.kind;
             apiId ??= source.apiId;
+            variables ??= source.variables;
         }
         else {
             const used = new Set([...this.#sources.values()].map((s) => s.color));
@@ -291,11 +302,20 @@ export class DataPanel {
             label,
             kind,
             apiId: apiId ?? id,
+            variables: variables ?? null, // null = unknown, treated as all variables
             color: color,
             visible: this.#sources.get(String(id))?.visible ?? true,
-            pinned: this.#sources.get(String(id))?.pinned ?? false,
-            observed: toSeries(observed),
-            forecasted: toSeries(forecasted),
+            ...this.#parseSeries(observed, forecasted),
+        };
+    }
+
+    // Parses both series; a missing one is filled with nulls covering its part of the window
+    // (observed: now - 10 days -> now, forecast: now -> now + 5 days).
+    #parseSeries(observed, forecasted) {
+        const now = Math.floor(Date.now() / 1000 / HOUR) * HOUR;
+        return {
+            observed: fillEmpty(toSeries(observed), now - OBSERVED_SPAN, now),
+            forecasted: fillEmpty(toSeries(forecasted), now, now + FORECAST_SPAN),
         };
     }
 
@@ -316,23 +336,62 @@ export class DataPanel {
             swatchEl.dataset.action = 'toggle';
             swatchEl.title = 'Toggle';
 
-            const pin = el('button', 'ifis-dp-icon');
-            pin.type = 'button';
-            pin.dataset.action = 'pin-click';
-
-            pin.innerHTML = PIN;
-            pin.querySelector('.pin').classList.toggle('is-pinned', source.pinned);
-
             const remove = el('button', 'ifis-dp-icon');
             remove.type = 'button';
             remove.dataset.action = 'remove';
             remove.setAttribute('aria-label', `Remove ${source.label || source.id}`);
             remove.title = 'Remove';
-            remove.innerHTML = CLOSE_ICON;
+            remove.innerHTML = DELETE_ICON;
 
-            row.append(swatchEl, label, pin, remove);
+            row.append(swatchEl, label, remove);
             return row;
         }));
+        // The hovered source may have just been removed.
+        this.#setHovered(this.#hoveredIds);
+    }
+
+    /**
+     * Tells the map which source the pointer is on, so it can enlarge that object.
+     * Fires only on change; detail is { kind, apiId } or null.
+     */
+    #setHovered(ids) {
+        const next = this.isOpen
+            ? [...new Set(ids.map(String))].filter((id) => this.#sources.has(id)).sort()
+            : [];
+        if (next.join('\n') === this.#hoveredIds.join('\n')) return;
+        this.#hoveredIds = next;
+        const detail = next.map((id) => {
+            const { kind, apiId } = this.#sources.get(id);
+            return { kind, apiId };
+        });
+        document.dispatchEvent(new CustomEvent('data-panel:hover', { detail }));
+    }
+
+    /**
+     * Finds the source(s) whose trace is nearest the cursor, measured vertically at the
+     * cursor's time. Every source within HOVER_TIE_PX of the nearest one counts as a tie,
+     * so overlapping traces are highlighted together instead of flickering between them
+     * (and identical values don't always resolve to the same source).
+     */
+    #updatePlotHover(u) {
+        const { idx, top, left } = u.cursor;
+        if (idx == null || left < 0 || !this.#model) {
+            this.#setHovered([]);
+            return;
+        }
+        const hits = []; // [distance px, source id]
+        this.#model.items.forEach(({ source, obs, fc }) => {
+            for (const v of [obs[idx], fc[idx]]) {
+                if (v == null) continue;
+                hits.push([Math.abs(u.valToPos(v, 'y') - top), source.id]);
+            }
+        });
+        const nearest = Math.min(...hits.map(([d]) => d));
+        if (!(nearest <= HOVER_PROX_PX)) {
+            this.#setHovered([]);
+            return;
+        }
+        this.#setHovered(hits.filter(([d]) => d <= nearest + HOVER_TIE_PX).map(([, id]) => id));
     }
 
     #onLegendClick(e) {
@@ -341,7 +400,6 @@ export class DataPanel {
         if (id == null) return;
         if (target.dataset.action === 'toggle') this.toggleVisible(id);
         else if (target.dataset.action === 'remove') this.removeSource(id);
-        else if (target.dataset.action === 'pin-click') this.togglePinned(id);
     }
 
     // One shared x array, plus an observed and a forecast series per visible source.
@@ -357,7 +415,9 @@ export class DataPanel {
         const items = visible.map((source) => {
             const obs = Array.from(xs, (t) => source.observed.get(t));
             const fc = Array.from(xs, (t) => source.forecasted.get(t));
-            const first = earliestTime(source.forecasted);
+            // Fall back to the first (null) timestamp so a missing forecast is still shaded.
+            const first = earliestTime(source.forecasted)
+                ?? (source.forecasted.size ? Math.min(...source.forecasted.keys()) : null);
             if (first != null) {
                 forecastStart = forecastStart == null ? first : Math.min(forecastStart, first);
             }
@@ -454,8 +514,7 @@ export class DataPanel {
             series,
             hooks: {
                 drawClear: [(u) => this.#drawForecastShade(u)],
-                draw: [(u) => this.#drawLatestObservation(u)],
-                setCursor: [(u) => this.#onCursorMove(u)],
+                setCursor: [(u) => { this.#onCursorMove(u); this.#updatePlotHover(u); }],
             },
             plugins: [axisDragPlugin()],
         }, data, this.#plotWrap);
@@ -473,34 +532,6 @@ export class DataPanel {
         ctx.fillRect(x, top, left + width - x, height);
         ctx.restore();
     }
-
-    #drawLatestObservation(u) {
-        const t = this.#model.latestObs;
-        if (t == null) return;
-        const { left, top, width, height } = u.bbox;
-        const x = Math.round(u.valToPos(t, 'x', true)) + 0.5;
-        if (x < left || x > left + width) return;
-        const { ctx } = u;
-        const px = uPlot.pxRatio;
-        ctx.save();
-        ctx.strokeStyle = 'rgba(90, 100, 120, 0.85)';
-        ctx.lineWidth = px;
-        ctx.setLineDash([3 * px, 3 * px]);
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, top + height);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = `${11 * px}px system-ui, sans-serif`;
-        ctx.fillStyle = 'rgba(90, 100, 120, 1)';
-        ctx.textBaseline = 'top';
-        const text = 'Latest Observation';
-        const fitsRight = x + 4 * px + ctx.measureText(text).width <= left + width;
-        ctx.textAlign = fitsRight ? 'left' : 'right';
-        ctx.fillText(text, fitsRight ? x + 4 * px : x - 4 * px, top + 4 * px);
-        ctx.restore();
-    }
-
     #hideTooltip() {
         clearTimeout(this.#tooltipTimer);
         this.#tooltip.hidden = true;
@@ -565,6 +596,7 @@ export class DataPanel {
 
     hide() {
         this.container.classList.remove('active');
+        this.#setHovered([]);
         this.#emitSeriesColors();
     }
 
@@ -577,6 +609,21 @@ export class DataPanel {
     }
 
     /** What callers need to refetch each source: [{ id, kind, apiId }]. */
+    /**
+     * Variables that at least one source has, or null if there
+     * are no sources. A source with unknown variables counts as having all of them.
+     * @param {string[]} allVariables
+     * @returns {Set<string>|null}
+     */
+    availableVariables(allVariables) {
+        if (this.#sources.size === 0) return null;
+        const available = new Set();
+        for (const { variables } of this.#sources.values()) {
+            for (const v of variables ?? allVariables) available.add(v);
+        }
+        return available;
+    }
+
     get sourceRefs() {
         return [...this.#sources.values()].map(({ id, kind, apiId }) => ({ id, kind, apiId }));
     }

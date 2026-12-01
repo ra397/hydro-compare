@@ -6,8 +6,6 @@ const infoLog = window.infoLog ?? false;
 const zoomOf = (zxy) => parseInt(zxy, 10); // "z/x/y" -> z
 
 export class pbfLayer {
-    // lid (as string) -> partial style layered over featureStyle, kept across tile reloads
-    #featureOverrides = new Map();
     // zxy -> AbortController for tiles currently being fetched
     #pending = new Map();
 
@@ -58,34 +56,23 @@ export class pbfLayer {
         this.updateFeatureStyle(null);
     }
 
-    /** Overrides the style of every loaded (and future) feature with this lid. */
-    setFeatureOverride(lid, style) {
+    /**
+     * Geometries of every loaded feature with this lid at the current zoom.
+     * A segment that crosses tile edges has one feature per tile, so this can
+     * return several pieces. Tiles from other zooms (still shown while the
+     * current zoom loads) are skipped so the pieces don't overlap.
+     * @returns {google.maps.Data.Geometry[]}
+     */
+    getLoadedGeometries(lid) {
         const key = String(lid);
-        this.#featureOverrides.set(key, style);
-        this.#forEachFeatureWithLid(key, (layer, feature) => layer.overrideStyle(feature, style));
-    }
-
-    /** Restores the features with this lid to the layer's featureStyle. */
-    clearFeatureOverride(lid) {
-        const key = String(lid);
-        if (!this.#featureOverrides.delete(key)) return;
-        this.#forEachFeatureWithLid(key, (layer, feature) => layer.revertStyle(feature));
-    }
-
-    #forEachFeatureWithLid(key, fn) {
-        this.tiles.forEach((layer) => {
-            layer?.forEach((feature) => {
-                if (String(feature.getProperty('lid')) === key) fn(layer, feature);
+        const geometries = [];
+        for (const [zxy, layer] of this.tiles) {
+            if (!layer || (this.settledZoom != null && zoomOf(zxy) !== this.settledZoom)) continue;
+            layer.forEach((feature) => {
+                if (String(feature.getProperty('lid')) === key) geometries.push(feature.getGeometry());
             });
-        });
-    }
-
-    #applyFeatureOverrides(layer) {
-        if (this.#featureOverrides.size === 0) return;
-        layer.forEach((feature) => {
-            const style = this.#featureOverrides.get(String(feature.getProperty('lid')));
-            if (style) layer.overrideStyle(feature, style);
-        });
+        }
+        return geometries;
     }
 
     applyLayerStyle() {
@@ -133,7 +120,6 @@ export class pbfLayer {
             const layer = new google.maps.Data();
             layer.addGeoJson(geojson);
             layer.setStyle(this.featureStyle);
-            this.#applyFeatureOverrides(layer);
 
             if (typeof this.clickEvnt === 'function') {
                 layer.addListener('click', event => {

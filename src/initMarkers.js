@@ -12,7 +12,8 @@ function createMarkerSelectedEvent(id) {
 export function initMarkers(markerData) {
     const SIZE = 30;
 
-    const circleSvg = (fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 40 40">
+    // size scales the whole icon (the circle is drawn in a 40x40 viewBox).
+    const circleSvg = (fill, size = SIZE) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40">
         <circle cx="20" cy="20" r="7" fill="${fill}" stroke="white" stroke-width="1.5"/>
         </svg>`;
 

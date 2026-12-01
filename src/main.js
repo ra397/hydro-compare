@@ -43,6 +43,11 @@ const riverNetwork = new pbfLayer({
     z_max: 18,
     featureStyle: (f) => isClickableSegment(f.getProperty('lid')) ? CLICKABLE_SEGMENT_STYLE : SEGMENT_STYLE,
     clickEvnt: async (lid) => {
+        // Cache the clicked segment's shape now, while its tiles are loaded, so
+        // the highlight survives zooming (which replaces the tiles).
+        const geometries = riverNetwork.getLoadedGeometries(lid);
+        if (geometries.length) segmentGeometries.set(String(lid), geometries);
+
         // Segments only have discharge.
         setVariable('discharge');
         showSource({
@@ -50,6 +55,7 @@ const riverNetwork = new pbfLayer({
             kind: 'segment',
             apiId: lid,
             label: `${lid}`,
+            variables: ['discharge'],
         });
         const geojson = await API.getBasinGeom(lid);
         displayBasin(map, geojson);
@@ -57,16 +63,60 @@ const riverNetwork = new pbfLayer({
 });
 riverNetwork.show();
 
+// Segment highlights are drawn as their own Data layers, independent of the tiles.
+// lid (string) -> geometries cached at click time; kept so a recolor still works.
+const segmentGeometries = new Map();
+// lid (string) -> google.maps.Data currently drawn for that segment
+const segmentHighlights = new Map();
+
+const SEGMENT_WEIGHT = 3;
+const SEGMENT_HOVER_WEIGHT = 6;
+const segmentStyle = (color, hovered) => ({
+    strokeColor: color,
+    strokeWeight: hovered ? SEGMENT_HOVER_WEIGHT : SEGMENT_WEIGHT,
+    zIndex: hovered ? 1001 : 1000,
+    clickable: false,
+});
+
+function highlightSegment(lid, color, hovered = false) {
+    unhighlightSegment(lid);
+    const geometries = segmentGeometries.get(String(lid));
+    if (!geometries?.length) return;
+
+    const layer = new google.maps.Data({ map });
+    geometries.forEach((geometry) => layer.add({ geometry }));
+    layer.setStyle(segmentStyle(color, hovered));
+    segmentHighlights.set(String(lid), layer);
+}
+
+function unhighlightSegment(lid) {
+    segmentHighlights.get(String(lid))?.setMap(null);
+    segmentHighlights.delete(String(lid));
+}
+
 // Map features currently drawn in a series color: `${kind}:${apiId}` -> { kind, apiId, color }
 let coloredFeatures = new Map();
 
+// Keys of the features whose panel sources are under the pointer (legend row or plot traces).
+let hoveredKeys = new Set();
+const HOVER_SIZE = Math.round(SIZE * 1.61);
+
 function colorFeature({ kind, apiId, color }) {
-    if (kind === 'segment') riverNetwork.setFeatureOverride(apiId, { strokeColor: color });
-    else objectCollection.get(apiId)?.changeStyle(apiId, circleSvg(color), SIZE);
+    const hovered = hoveredKeys.has(`${kind}:${apiId}`);
+    if (kind === 'segment') {
+        const layer = segmentHighlights.get(String(apiId));
+        // Restyle in place when the layer exists; recreating it would flicker on hover.
+        if (layer) layer.setStyle(segmentStyle(color, hovered));
+        else highlightSegment(apiId, color, hovered);
+    } else {
+        const size = hovered ? HOVER_SIZE : SIZE;
+        objectCollection.get(apiId)?.changeStyle(apiId, circleSvg(color, size), size,
+            { zIndex: hovered ? 1000 : 0 });
+    }
 }
 
 function restoreFeature({ kind, apiId }) {
-    if (kind === 'segment') riverNetwork.clearFeatureOverride(apiId);
+    if (kind === 'segment') unhighlightSegment(apiId);
     else objectCollection.get(apiId)?.restoreStyle(apiId);
 }
 
@@ -102,6 +152,18 @@ function applyFocus() {
 
 document.addEventListener('data-panel:focus-mode', applyFocus);
 
+// Enlarge the map objects of the panel sources under the pointer (several when
+// plot traces are near-tied). detail is an array of { kind, apiId }.
+document.addEventListener('data-panel:hover', (e) => {
+    const next = new Set(e.detail.map(({ kind, apiId }) => `${kind}:${apiId}`));
+    const changed = [...hoveredKeys, ...next].filter((k) => hoveredKeys.has(k) !== next.has(k));
+    hoveredKeys = next;
+    for (const key of changed) {
+        const entry = coloredFeatures.get(key);
+        if (entry) colorFeature(entry);
+    }
+});
+
 /**
  * Fetches the series for one panel source, using the API that matches its kind:
  * river objects (markers) use getRiverObjectData, network segments use
@@ -122,16 +184,28 @@ async function fetchSourceData({ kind, apiId }) {
     }
 
     const [observed, forecasted] = await Promise.all([
-        API.getRiverObjectData(apiId, variable, 400),
+        API.getRiverObjectData(apiId, variable, 1),
         API.getRiverObjectData(apiId, variable, model),
     ]);
     return { observed, forecasted };
 }
 
-/** Replaces the unpinned sources with this one and opens the panel. */
+// In preference order: the first one a source has is the default.
+const ALL_VARIABLES = ['discharge', 'stage', 'water_elevation'];
+
+/**
+ * Variables a river object has, as a list. If the check fails, all variables
+ * are assumed so the buttons are not locked by a network error.
+ */
+async function fetchObjectVariables(apiId) {
+    const result = await API.getRiverObjectVariables(apiId);
+    if (result == null) return ALL_VARIABLES;
+    return ALL_VARIABLES.filter((v) => Number(result[v]) === 1);
+}
+
+/** Adds this source to the panel (or refreshes it if already there) and opens the panel. */
 async function showSource(source) {
     const data = await fetchSourceData(source);
-    panel.removeUnpinnedSources();
     panel.addSource({ ...source, ...data });
     panel.show();
 }
@@ -146,16 +220,19 @@ document.addEventListener('data-panel:selection-changed', async () => {
 
 document.addEventListener('marker:selected', async (e) => {
     const {api_id} = e.detail;
-    setVariable('stage');
+    const basin = API.getBasinGeom(objectLinkNo.get(api_id));
+
+    // Flow if available, then stage, then elevation.
+    const variables = await fetchObjectVariables(api_id);
+    setVariable(variables[0] ?? 'discharge');
     showSource({
         id: api_id,
         kind: 'object',
         apiId: api_id,
         label: objectLabels.get(api_id) ?? api_id,
+        variables,
     });
-    const linkno = objectLinkNo.get(api_id);
-    const geojson = await API.getBasinGeom(linkno);
-    displayBasin(map, geojson);
+    displayBasin(map, await basin);
 });
 
 const markerCollections = { usgs: usgsMarkers, ifc: ifcMarkers };
