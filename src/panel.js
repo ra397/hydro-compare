@@ -600,6 +600,14 @@ export class DataPanel {
         this.#emitSeriesColors();
     }
 
+    reset() {
+        this.hide();
+        this.#sources.clear();
+        this.#render();
+        this.#setHovered([]);
+        this.#emitSeriesColors();
+    }
+
     get isOpen() {
         return this.container.classList.contains('active');
     }

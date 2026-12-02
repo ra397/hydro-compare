@@ -107,7 +107,7 @@ export function initPanel() {
     // Close btn
     const closeBtn = panelEl.querySelector('.close-button');
     closeBtn.addEventListener('click', () => {
-        panel.hide();
+        panel.reset();
     });
 
     return panel;
